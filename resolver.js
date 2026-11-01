@@ -495,8 +495,49 @@ async function resolve(inputUrl, onLog) {
     }
 
     // Rank: complete bodies first, masters before media, earliest first.
-    candidates.sort((a, b) => (b.complete - a.complete) || (b.master - a.master) || (a.at - b.at));
-    const best = candidates[0];
+    const rank = (a, b) => (b.complete - a.complete) || (b.master - a.master) || (a.at - b.at);
+    // Referer: what the browser actually sent, else the frame's origin, else
+    // the embed's origin. Normalised to origin + slash; the CDN checks the
+    // host, not the path.
+    const referersFor = (c) => {
+      const out = [];
+      for (const r of [c.referer, originOf(c.frameUrl) && originOf(c.frameUrl) + '/', originOf(embedUrl) && originOf(embedUrl) + '/', originOf(target) && originOf(target) + '/']) {
+        const n = r && (originOf(r) ? originOf(r) + '/' : r);
+        if (n && !out.includes(n)) out.push(n);
+      }
+      return out;
+    };
+
+    say('verifying the manifest plays with that referer');
+    // Candidates keep arriving while we probe: a decoded iframe URL often
+    // lands first and the real manifest shows up on the wire a second
+    // later. So after a candidate fails, re-rank and try the next one.
+    let best = null;
+    let chosen = null;
+    let normalised = [];
+    let firstTry = null; // { best, normalised, lastProbe } for the report when nothing verifies
+    const tried = new Set();
+    for (let attempt = 0; attempt < 3 && chosen === null; attempt++) {
+      candidates.sort(rank);
+      best = candidates.find((c) => !tried.has(c.url));
+      if (!best) { best = firstTry.best; break; }
+      tried.add(best.url);
+      normalised = referersFor(best);
+      if (attempt) say(`trying the next candidate: ${best.url}`);
+      let lastProbe = null;
+      for (const r of normalised) {
+        const probe = await fetchManifest(best.url, r);
+        lastProbe = probe;
+        if (probe.complete) { chosen = r; break; }
+        say(`referer ${r} -> ${probe.status || probe.error || 'no body'}${probe.text ? ` (${probe.text.length} bytes)` : ''}`);
+      }
+      if (chosen === null) {
+        const bare = await fetchManifest(best.url, '');
+        if (bare.complete) { chosen = ''; say('manifest serves without any referer'); }
+      }
+      if (!firstTry) firstTry = { best, normalised, lastProbe };
+    }
+
     // If the iframe scan came up empty, the frame that requested the
     // manifest is the embed.
     if (embedUrl === target && best.frameUrl && best.frameUrl !== target && /^https?:/.test(best.frameUrl)) {
@@ -504,50 +545,31 @@ async function resolve(inputUrl, onLog) {
       say(`player frame: ${embedUrl}`);
     }
 
-    // Referer: what the browser actually sent, else the frame's origin, else the embed's origin.
-    const refCandidates = [];
-    const push = (r) => { if (r && !refCandidates.includes(r)) refCandidates.push(r); };
-    push(best.referer);
-    push(originOf(best.frameUrl) && originOf(best.frameUrl) + '/');
-    push(originOf(embedUrl) && originOf(embedUrl) + '/');
-    push(originOf(target) && originOf(target) + '/');
-    // Normalise to origin + slash; the CDN checks the host, not the path.
-    const normalised = [...new Set(refCandidates.map((r) => (originOf(r) ? originOf(r) + '/' : r)))];
-
-    say('verifying the manifest plays with that referer');
-    let chosen = null;
-    let lastProbe = null;
-    for (const r of normalised) {
-      const probe = await fetchManifest(best.url, r);
-      lastProbe = probe;
-      if (probe.complete) { chosen = r; break; }
-      say(`referer ${r} -> ${probe.status || probe.error || 'no body'}${probe.text ? ` (${probe.text.length} bytes)` : ''}`);
-    }
     // status: 'live' (manifest verified), 'not-live' (host has nothing at
     // that slot yet), 'wrong-referer' (truncated manifest), 'unverified'.
     let verified = true;
     let status = 'live';
     let reason = '';
-    if (!chosen) {
-      const bare = await fetchManifest(best.url, '');
-      if (bare.complete) { chosen = ''; say('manifest serves without any referer'); }
-      else {
-        verified = false;
-        chosen = normalised[0] || '';
-        const st = lastProbe ? lastProbe.status : 0;
-        const truncated = lastProbe && lastProbe.text.trim().startsWith('#EXTM3U');
-        if (st === 404) {
-          status = 'not-live';
-          reason = 'The stream host has nothing at this slot yet (404). That usually means the game is not live; the slot tends to go up a few minutes before kickoff.';
-        } else if (truncated) {
-          status = 'wrong-referer';
-          reason = 'The host answered with a truncated manifest, so it wants a different Referer. Edit the Referer field and press Test.';
-        } else {
-          status = 'unverified';
-          reason = `The manifest did not verify (${st || (lastProbe && lastProbe.error) || 'no reply'}). mpv may still play it; press Test to see what the host says.`;
-        }
-        say(`warning: ${reason}`);
+    if (chosen === null) {
+      verified = false;
+      // Report the top-ranked candidate, the one the user most likely wants to Test.
+      best = firstTry.best;
+      normalised = firstTry.normalised;
+      const lastProbe = firstTry.lastProbe;
+      chosen = normalised[0] || '';
+      const st = lastProbe ? lastProbe.status : 0;
+      const truncated = lastProbe && lastProbe.text.trim().startsWith('#EXTM3U');
+      if (st === 404) {
+        status = 'not-live';
+        reason = 'The stream host has nothing at this slot yet (404). That usually means the game is not live; the slot tends to go up a few minutes before kickoff.';
+      } else if (truncated) {
+        status = 'wrong-referer';
+        reason = 'The host answered with a truncated manifest, so it wants a different Referer. Edit the Referer field and press Test.';
+      } else {
+        status = 'unverified';
+        reason = `The manifest did not verify (${st || (lastProbe && lastProbe.error) || 'no reply'}). mpv may still play it; press Test to see what the host says.`;
       }
+      say(`warning: ${reason}`);
     }
 
     return {
@@ -611,4 +633,4 @@ async function resolveEmbedDirect(context, url, say) {
   return found;
 }
 
-module.exports = { resolve, closeBrowser, warm: () => getBrowser().catch(() => {}), fetchManifest, bruteDecode, vmExtract, manifestLooksComplete };
+module.exports = { resolve, closeBrowser, warm: () => getBrowser().catch(() => {}), fetchManifest, bruteDecode, vmExtract, manifestLooksComplete, UA };

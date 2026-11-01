@@ -28,6 +28,7 @@ const os = require('node:os');
 const { spawn, execFileSync } = require('node:child_process');
 const { resolve, closeBrowser, fetchManifest, warm } = require('./resolver');
 const { findBrowser } = require('./browsers');
+const relay = require('./relay');
 
 const args = process.argv.slice(2);
 const NO_OPEN = args.includes('--no-open');
@@ -100,14 +101,18 @@ function findMpv(cfg) {
 
 function psQuote(s) { return `'${String(s).replace(/'/g, "''")}'`; }
 
-function buildMpvArgs(m3u8, referer) {
-  const a = ['--no-ytdl'];
-  if (referer) a.push(`--http-header-fields=Referer: ${referer}`);
-  a.push(m3u8);
-  return a;
+// mpv plays through the local relay (relay.js), which adds the headers the
+// stream host checks and strips the disguise off the segments. Handing mpv
+// the raw URL with a Referer stopped working once hosts started checking
+// the User-Agent and wrapping segments in PNGs.
+function buildMpvArgs(playUrl) {
+  return ['--no-ytdl', playUrl];
 }
-function buildCommandLine(mpvPath, m3u8, referer) {
-  return ['&', psQuote(mpvPath), ...buildMpvArgs(m3u8, referer).map((x) => (x.startsWith('--') && !x.includes(' ') ? x : psQuote(x)))].join(' ');
+function buildCommandLine(mpvPath, playUrl) {
+  return ['&', psQuote(mpvPath), ...buildMpvArgs(playUrl).map((x) => (x.startsWith('--') && !x.includes(' ') ? x : psQuote(x)))].join(' ');
+}
+function relayUrl(id) {
+  return `http://127.0.0.1:${server.address().port}${relay.pathFor(id)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -156,8 +161,16 @@ let busy = false;
 // nothing reconnects within a few seconds, the window was closed and the
 // app quits. Watching the browser process is not enough: Edge's first
 // process hands off to a second one and exits straight away.
+// While mpv is still pulling from the relay the server stays up, so
+// closing the window does not kill the game; it quits once playback stops.
 let uiConnections = 0;
 let uiCloseTimer = null;
+function quitWhenIdle() {
+  if (uiConnections > 0) return;
+  if (relay.active()) { uiCloseTimer = setTimeout(quitWhenIdle, 10000); return; }
+  console.log('UI window closed');
+  shutdown();
+}
 function uiAttached(req, res) {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive' });
   res.write('event: hi\ndata: {}\n\n');
@@ -169,7 +182,7 @@ function uiAttached(req, res) {
     uiConnections = Math.max(0, uiConnections - 1);
     if (uiConnections === 0 && !NO_OPEN) {
       clearTimeout(uiCloseTimer);
-      uiCloseTimer = setTimeout(() => { if (uiConnections === 0) { console.log('UI window closed'); shutdown(); } }, 4000);
+      uiCloseTimer = setTimeout(quitWhenIdle, 4000);
     }
   });
 }
@@ -177,6 +190,8 @@ function uiAttached(req, res) {
 async function handle(req, res) {
   const url = new URL(req.url, 'http://127.0.0.1');
   const p = url.pathname;
+
+  if (p.startsWith('/relay/')) { if (await relay.handle(req, res, p)) return; }
 
   // Only the UI page may talk to the API. Blocks random websites from
   // poking a localhost server through the browser.
@@ -230,8 +245,9 @@ async function handle(req, res) {
     const cfg = loadConfig();
     const mpv = findMpv(cfg);
     if (!mpv.found) return json(res, 400, { error: 'mpv was not found. Install it (winget install mpv) or set the path to mpv.exe below.', code: 'NO_MPV' });
-    const mpvArgs = buildMpvArgs(m3u8, referer);
-    const command = buildCommandLine(mpv.path, m3u8, referer);
+    const playUrl = relayUrl(relay.create(m3u8, referer || ''));
+    const mpvArgs = buildMpvArgs(playUrl);
+    const command = buildCommandLine(mpv.path, playUrl);
     try {
       const child = spawn(mpv.path, mpvArgs, { detached: true, stdio: 'ignore', windowsHide: false });
       child.on('error', () => {});
@@ -245,10 +261,16 @@ async function handle(req, res) {
     return json(res, 200, { ok: true, command });
   }
 
-  if (req.method === 'POST' && p === '/api/command') {
+  // A relay URL for a stream, for players other than mpv.
+  if (req.method === 'POST' && p === '/api/relay') {
     const { m3u8, referer } = await readBody(req);
+    if (!m3u8 || !/^https?:\/\//i.test(m3u8)) return json(res, 400, { error: 'Paste or convert a stream URL first.' });
+    return json(res, 200, { url: relayUrl(relay.create(m3u8, referer || '')) });
+  }
+
+  if (req.method === 'POST' && p === '/api/command') {
     const mpv = findMpv(loadConfig());
-    return json(res, 200, { command: buildCommandLine(mpv.path || 'mpv.exe', m3u8 || '<m3u8-url>', referer || '') });
+    return json(res, 200, { command: buildCommandLine(mpv.path || 'mpv.exe', relayUrl('<session>')) });
   }
 
   if (req.method === 'POST' && p === '/api/mpv') {
@@ -283,6 +305,11 @@ async function handle(req, res) {
 const server = http.createServer((req, res) => {
   handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) json(res, 500, { error: e.message }); else res.end(); });
 });
+// mpv keeps one connection open to the relay and asks for the next segment
+// on it every few seconds. Node's default 5s idle timeout cuts that
+// connection between segments and ffmpeg has to reconnect each time.
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 70000;
 
 // ---------------------------------------------------------------------------
 // UI window: Playwright's Chromium in --app mode looks like a native window.

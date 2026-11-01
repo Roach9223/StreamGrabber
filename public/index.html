@@ -213,7 +213,7 @@
 
     <div class="cmd">
       <div class="cmd-head">
-        <span class="lbl" style="margin:0">What Stream runs</span>
+        <span class="lbl" style="margin:0">What Stream runs (mpv plays through the app's local relay, so keep it open)</span>
         <button class="btn small ghost copy" type="button" data-for="cmdline">Copy command</button>
       </div>
       <pre id="cmdline" class="cmdline"></pre>
@@ -275,12 +275,11 @@
   };
 
   const psq = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+  // mpv plays through the app's local relay, which adds the referer and
+  // browser headers and cleans up the segments. The session id is only
+  // known once Stream runs; until then the preview shows a placeholder.
   const renderCommand = () => {
-    const m = m3u8In.value.trim() || '<m3u8-url>';
-    const r = refIn.value.trim();
-    const parts = ['&', psq(mpv.path || 'mpv.exe'), '--no-ytdl'];
-    if (r) parts.push(psq('--http-header-fields=Referer: ' + r));
-    parts.push(psq(m));
+    const parts = ['&', psq(mpv.path || 'mpv.exe'), '--no-ytdl', psq(location.origin + '/relay/<session>/index.m3u8')];
     cmdline.textContent = parts.join(' ');
     cmdline.classList.remove('ran');
     streamBtn.disabled = !/^https?:\/\//i.test(m3u8In.value.trim());

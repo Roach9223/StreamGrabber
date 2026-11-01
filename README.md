@@ -31,11 +31,13 @@ Closing the window quits the app. There is no console; if something goes wrong a
 
 ## How it works
 
-Those match pages wrap a player from another site in an iframe, and that player pulls an HLS manifest whose URL is scrambled in an inline script. The manifest host only answers properly when the request says it came from the player site. StreamGrabber loads the page in a headless browser, watches the network for the manifest, notes which site requested it, and hands both to mpv:
+Those match pages wrap a player from another site in an iframe, and that player pulls an HLS manifest whose URL is scrambled in an inline script. The manifest host only answers properly when the request says it came from the player site, and from a browser. Some hosts go further and disguise every video segment as a PNG so an image CDN will store it; a browser player skips the fake header, mpv does not. StreamGrabber loads the page in a headless browser, watches the network for the manifest, notes which site requested it, and then plays it through a small relay on localhost that sends the right headers, rewrites the playlist, and strips the PNG wrapper off each segment:
 
 ```
-& 'C:\Program Files\MPV Player\mpv.exe' --no-ytdl '--http-header-fields=Referer: https://player-site/' 'https://host/path/to/stream'
+& 'C:\Program Files\MPV Player\mpv.exe' --no-ytdl 'http://127.0.0.1:47811/relay/<session>/index.m3u8'
 ```
+
+The relay only fetches URLs it has seen in that stream's own playlists, and the app stays running while mpv is pulling from it, even if you close the window.
 
 Nothing is hardcoded to a particular site. The resolver tries, in order:
 
