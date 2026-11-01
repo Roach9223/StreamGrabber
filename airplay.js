@@ -337,6 +337,7 @@ class Connection {
       const m = parseMessage(this.buffer);
       if (!m) return;
       this.buffer = m.rest;
+      if (this.onMessage) this.onMessage(m);
       const req = this.queue.shift();
       if (!req) continue;
       clearTimeout(req.timer);
@@ -441,11 +442,12 @@ async function verify(conn, creds) {
 
 // Answers the receiver's NTP-style timing requests. It never needs to be
 // accurate for URL playback, it only has to answer.
-function timingServer(localAddress) {
+function timingServer(localAddress, log) {
   return new Promise((ok, fail) => {
     const sock = dgram.createSocket('udp4');
     sock.on('error', fail);
     sock.on('message', (msg, rinfo) => {
+      if (!sock.seen) { sock.seen = true; if (log) log(`timing request from ${rinfo.address}:${rinfo.port}, ${msg.length} bytes`); }
       if (msg.length < 32) return;
       const now = Date.now();
       const sec = Math.floor(now / 1000) + 0x83aa7e80;
@@ -464,19 +466,21 @@ function timingServer(localAddress) {
 
 // The receiver opens a second, encrypted channel for events and expects a
 // 200 to everything it sends there.
-function eventChannel(host, port, shared) {
+function eventChannel(host, port, shared, log, onEvent) {
   return new Promise((ok, fail) => {
-    const framing = new Framing(hkdf('Events-Salt', 'Events-Write-Encryption-Key', shared), hkdf('Events-Salt', 'Events-Read-Encryption-Key', shared));
+    // Named from the TV's side: it writes with the Write key, so we read with it.
+    const framing = new Framing(hkdf('Events-Salt', 'Events-Read-Encryption-Key', shared), hkdf('Events-Salt', 'Events-Write-Encryption-Key', shared));
     let buffer = Buffer.alloc(0);
     const s = net.connect({ host, port });
     s.once('connect', () => ok({ close: () => { try { s.destroy(); } catch {} } }));
     s.once('error', (e) => fail(e));
     s.on('data', (d) => {
-      try { buffer = Buffer.concat([buffer, framing.decrypt(d)]); } catch { return; }
+      try { buffer = Buffer.concat([buffer, framing.decrypt(d)]); } catch (e) { if (log) log(`event channel: could not decrypt ${d.length} bytes (${e.message})`); return; }
       for (;;) {
         const m = parseMessage(buffer);
         if (!m) return;
         buffer = m.rest;
+        if (onEvent) { try { onEvent(m.body); } catch (e) { if (log) log(`event channel: bad message (${e.message})`); } }
         const proto = (m.first.split(' ')[2] || 'HTTP/1.1');
         const headers = { 'Content-Length': 0, 'Audio-Latency': 0 };
         if (m.headers.server) headers.Server = m.headers.server;
@@ -489,7 +493,6 @@ function eventChannel(host, port, shared) {
   });
 }
 
-const PLAY_HEADERS = { 'User-Agent': 'AirPlay/550.10', 'Content-Type': 'application/x-apple-binary-plist', 'X-Apple-ProtocolVersion': '1', 'X-Apple-Stream-ID': '1' };
 const SENDER = { name: 'StreamGrabber', model: 'iPhone14,3', mac: 'AA:BB:CC:DD:EE:FF', osBuildVersion: '20G1116', osVersion: '16.5', sourceVersion: '690.7.1' };
 
 // Plays `url` on the receiver. Resolves to a handle once the TV has taken the
@@ -499,11 +502,27 @@ async function play({ host, port, creds, url, log = () => {} }) {
   await conn.connect();
   const shared = await verify(conn, creds);
   log('paired and verified');
+  conn.onMessage = (m) => { if (!/ 200 /.test(m.first)) log(`control <- ${m.first} (${m.body.length} bytes)`); };
 
   const cleanup = [];
   const stopAll = () => { for (const f of cleanup.splice(0)) { try { f(); } catch {} } conn.close(); };
+  // What the TV pushes on the event channel: playback state by name, errors,
+  // and answers to our playbackInfo requests keyed by messageID.
+  const events = { name: '', error: '', waiting: new Map() };
+  const describe = (err) => `the TV reported error ${(err || {}).code || ''} ${(err || {}).domain || ''}`.replace(/\s+/g, ' ').trim();
+  const onEvent = (body) => {
+    if (!body.length) return;
+    const outer = bplistDecode(body) || {};
+    const data = outer.params && outer.params.data;
+    if (!Buffer.isBuffer(data)) return; // updateInfo and the like carry nothing nested
+    const ev = bplistDecode(data) || {};
+    if (ev.kind === 'response' && typeof ev.messageID === 'number') { const w = events.waiting.get(ev.messageID); if (w) w(ev.info || {}); }
+    else if (ev.type === 'error') events.error = describe(ev.error);
+    else if (ev.type === 'playbackState' && typeof ev.name === 'string') { events.name = ev.name; log(`playback ${ev.name}`); }
+  };
+  let command = null;
   try {
-    const timing = await timingServer(conn.localAddress);
+    const timing = await timingServer(conn.localAddress, log);
     cleanup.push(timing.close);
 
     const sessionId = crypto.randomInt(0, 2 ** 31);
@@ -526,60 +545,73 @@ async function play({ host, port, creds, url, log = () => {} }) {
     log(`setup ok, event port ${info.eventPort}`);
 
     if (info.eventPort) {
-      let events = null;
-      for (let i = 0; i < 5 && !events; i++) {
-        try { events = await eventChannel(host, info.eventPort, shared); } catch (e) { if (i === 4) throw e; await new Promise((r) => setTimeout(r, 1000)); }
+      let channel = null;
+      for (let i = 0; i < 5 && !channel; i++) {
+        try { channel = await eventChannel(host, info.eventPort, shared, log, onEvent); } catch (e) { if (i === 4) throw e; await new Promise((r) => setTimeout(r, 1000)); }
       }
-      cleanup.push(events.close);
+      cleanup.push(channel.close);
     }
 
     const feedback = setInterval(() => { rtsp('POST', '/feedback').catch(() => {}); }, 2000);
     cleanup.push(() => clearInterval(feedback));
     expect(await rtsp('RECORD'), 'RECORD');
 
-    const playResp = await conn.request('POST', '/play', {
-      headers: { ...PLAY_HEADERS, 'X-Apple-Session-ID': crypto.randomUUID() },
-      body: bplistEncode({
-        'Content-Location': url, 'Start-Position-Seconds': new Real(0), uuid: crypto.randomUUID(), streamType: 1, mediaType: 'file',
-        mightSupportStorePastisKeyRequests: true, playbackRestrictions: 0, secureConnectionMs: 22, volume: new Real(1), infoMs: 122, connectMs: 18,
-        authMs: 0, bonjourMs: 0, referenceRestrictions: 3, SenderMACAddress: SENDER.mac, model: SENDER.model, postAuthMs: 0,
-        clientBundleID: 'com.odinofficial.streamgrabber', clientProcName: 'StreamGrabber', osBuildVersion: SENDER.osBuildVersion, rate: new Real(1),
-      }),
-      timeout: 20000,
-    });
-    if (playResp.code >= 400) throw new Error(`the TV refused /play with ${playResp.code} ${playResp.reason}`.trim());
-    log(`play accepted (${playResp.code})`);
-
-    const zeroTime = { value: { flags: 0, value: 0, epoch: 0, timescale: 0 } };
-    await rtsp('PUT', '/setProperty?isInterestedInDateRange', { value: true });
-    await rtsp('PUT', '/setProperty?actionAtItemEnd', { value: 0 });
-    await rtsp('POST', '/rate?value=1.000000');
-    await rtsp('PUT', '/setProperty?forwardEndTime', zeroTime);
-    await rtsp('PUT', '/setProperty?reverseEndTime', zeroTime);
+    // tvOS 18 and later take the old POST /play with a 200 and never load
+    // anything. Playback now goes through a remote-control stream: queue the
+    // URL as an item, then set the rate. The TV pushes state on the event channel.
+    const stream = bplistDecode(expect(await rtsp('SETUP', null, {
+      streams: [{ type: 130, controlType: 1, channelID: crypto.randomUUID().toUpperCase(), clientUUID: crypto.randomUUID().toUpperCase(), clientTypeUUID: 'A6B27562-B43A-4F2D-B75F-82391E250194' }],
+    }), 'SETUP stream').body) || {};
+    const streamId = stream.streams && stream.streams[0] && stream.streams[0].streamID;
+    if (streamId === undefined) throw new Error('the TV gave no remote-control stream id');
+    const sessionUuid = crypto.randomUUID().toUpperCase();
+    command = (data, step) => conn.request('POST', '/command', {
+      headers: { CSeq: cseq++, 'DACP-ID': dacpId, 'Active-Remote': activeRemote, 'Client-Instance': dacpId, 'User-Agent': 'AirPlay/550.10', 'Content-Type': 'application/x-apple-binary-plist', 'X-Apple-ProtocolVersion': '1', 'X-Apple-Session-ID': sessionUuid, 'X-Apple-StreamID': String(streamId) },
+      body: bplistEncode({ params: { data: bplistEncode(data) } }),
+    }).then((r) => expect(r, step || data.type));
+    await command({ type: 'insertPlayQueueItem', item: { uuid: crypto.randomUUID().toUpperCase(), mediaType: 'file', 'Content-Location': url } }, 'queue the stream');
+    await command({ type: 'setProperty', property: 'actionAtItemEnd', value: 1 });
+    await command({ type: 'setRate', rate: new Real(1) });
+    log('stream queued');
   } catch (e) {
     stopAll();
     throw e;
   }
 
-  // Watch playback until it ends. playback-info carries "duration" while
-  // something plays and an "error" dict when the TV gave up on the URL.
+  // Watch playback until it ends: state pushes from the TV, plus a
+  // playbackInfo request every 2 s for rate and position.
   const handle = { status: {}, stop: null, done: null };
   handle.done = new Promise((resolve) => {
     let started = false;
     let quiet = 0;
-    const finish = (why) => { clearInterval(poll); stopAll(); resolve(why); };
+    let msgId = 0;
+    let busy = false;
+    const finish = (why) => { clearInterval(poll); conn.onClose = null; stopAll(); resolve(why); };
     conn.onClose = () => finish('the TV closed the connection');
     const poll = setInterval(async () => {
-      let r;
-      try { r = await conn.request('GET', '/playback-info', { headers: { 'User-Agent': 'AirPlay/550.10' } }); } catch { return; }
-      const pi = bplistDecode(r.body) || {};
-      if (pi.error) return finish(`the TV reported error ${pi.error.code || ''} ${pi.error.domain || ''}`.replace(/\s+/g, ' ').trim());
-      handle.status = { rate: pi.rate, position: pi.position, duration: pi.duration, ready: pi.readyToPlay, playing: pi.rate > 0 };
-      if (pi.duration !== undefined || pi.rate > 0) { started = true; quiet = 0; }
-      else if (started && ++quiet > 10) finish('playback ended');
-      else if (!started && ++quiet > 30) finish('the TV never started playing');
-    }, 1000);
-    handle.stop = () => { conn.request('POST', '/stop', { headers: { 'User-Agent': 'AirPlay/550.10' } }).catch(() => {}).finally(() => finish('stopped')); };
+      if (events.error) return finish(events.error);
+      if (events.name === 'playing' || events.name === 'paused') started = true;
+      if (events.name === 'stopped') return finish(started ? 'playback ended' : 'the TV stopped before playing');
+      if (!started && ++quiet > 30) return finish('the TV never started playing');
+      if (busy) return;
+      busy = true;
+      const id = ++msgId;
+      const info = await new Promise((ok) => {
+        events.waiting.set(id, ok);
+        setTimeout(() => ok(null), 4000);
+        command({ type: 'playbackInfo', kind: 'request', messageID: id }).catch(() => ok(null));
+      });
+      events.waiting.delete(id);
+      busy = false;
+      if (!info) return;
+      if (info.error) return finish(describe(info.error));
+      const secs = (t) => (t && t.timescale > 0 && (t.flags & 1) ? t.value / t.timescale : undefined);
+      handle.status = { rate: info.rate, position: secs(info.position), duration: secs(info.duration), ready: info.readyToPlay, playing: info.playbackState === 'playing' };
+      const brief = JSON.stringify(handle.status);
+      if (brief !== handle.lastBrief) { handle.lastBrief = brief; log(`playback-info ${brief}`); }
+    }, 2000);
+    // Closing the session is what stops playback on the TV.
+    handle.stop = () => finish('stopped');
   });
   return handle;
 }

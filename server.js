@@ -129,6 +129,8 @@ function lanRelayUrl(id, tvHost) {
     if (lanServer && lanServer.listening) return done();
     lanServer = http.createServer((req, res) => {
       const p = new URL(req.url, 'http://lan').pathname;
+      // Playlist fetches and errors only; a segment every few seconds would drown the log.
+      res.on('finish', () => { if (!p.includes('/s/') || res.statusCode >= 400) console.log('[lan]', req.socket.remoteAddress, req.method, p.length > 60 ? p.slice(0, 60) + '...' : p, '->', res.statusCode); });
       if (!p.startsWith('/relay/')) { res.writeHead(404); return res.end(); }
       relay.handle(req, res, p).then((handled) => { if (!handled) { res.writeHead(404); res.end(); } }).catch((e) => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(); });
     });
