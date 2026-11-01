@@ -29,6 +29,7 @@ const { spawn, execFileSync } = require('node:child_process');
 const { resolve, closeBrowser, fetchManifest, warm } = require('./resolver');
 const { findBrowser } = require('./browsers');
 const relay = require('./relay');
+const airplay = require('./airplay');
 
 const args = process.argv.slice(2);
 const NO_OPEN = args.includes('--no-open');
@@ -115,6 +116,29 @@ function relayUrl(id) {
   return `http://127.0.0.1:${server.address().port}${relay.pathFor(id)}`;
 }
 
+// A TV fetches the stream from this machine, so a second listener on the LAN
+// serves the relay and nothing else. It starts on the first cast, on a port
+// of its own, and uses the local address closest to the TV's.
+let lanServer = null;
+function lanRelayUrl(id, tvHost) {
+  const common = (a, b) => { const x = a.split('.'), y = String(b).split('.'); let n = 0; while (n < 4 && x[n] === y[n]) n++; return n; };
+  const ip = airplay.lanAddresses().sort((a, b) => common(b, tvHost) - common(a, tvHost))[0];
+  if (!ip) return Promise.reject(new Error('This PC has no LAN address the TV could reach.'));
+  return new Promise((ok, fail) => {
+    const done = () => ok(`http://${ip}:${lanServer.address().port}${relay.pathFor(id)}`);
+    if (lanServer && lanServer.listening) return done();
+    lanServer = http.createServer((req, res) => {
+      const p = new URL(req.url, 'http://lan').pathname;
+      if (!p.startsWith('/relay/')) { res.writeHead(404); return res.end(); }
+      relay.handle(req, res, p).then((handled) => { if (!handled) { res.writeHead(404); res.end(); } }).catch((e) => { console.error(e); if (!res.headersSent) res.writeHead(500); res.end(); });
+    });
+    lanServer.keepAliveTimeout = 65000;
+    lanServer.headersTimeout = 70000;
+    lanServer.once('error', fail);
+    lanServer.listen(0, '0.0.0.0', done);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // HTTP helpers
 
@@ -157,6 +181,27 @@ function remember(cfg, entry) {
 
 let busy = false;
 
+// One cast at a time. Pairing happens once per TV; the credentials live in
+// config.json under airplay.<deviceid>.
+let scanning = null;   // in-flight discover(); two scans at once on Windows split the replies between them
+let lastSeen = [];     // the last non-empty scan, in case the TV skips a repeat query
+function scanDevices() {
+  if (!scanning) {
+    scanning = airplay.discover(2500).then((found) => {
+      if (found.length) lastSeen = found;
+      return found.length ? found : lastSeen;
+    }).finally(() => { scanning = null; });
+  }
+  return scanning;
+}
+let cast = null;       // { device, handle, url, since }
+let pairing = null;    // { device, session } between /api/cast/pair and /api/cast/pin
+let lastCastEnd = '';
+function castStatus() {
+  if (!cast) return { casting: false, ended: lastCastEnd };
+  return { casting: true, device: cast.device.name, since: cast.since, status: cast.handle.status };
+}
+
 // The page keeps an SSE connection open. When the last one drops and
 // nothing reconnects within a few seconds, the window was closed and the
 // app quits. Watching the browser process is not enough: Edge's first
@@ -167,7 +212,7 @@ let uiConnections = 0;
 let uiCloseTimer = null;
 function quitWhenIdle() {
   if (uiConnections > 0) return;
-  if (relay.active()) { uiCloseTimer = setTimeout(quitWhenIdle, 10000); return; }
+  if (relay.active() || cast || pairing) { uiCloseTimer = setTimeout(quitWhenIdle, 10000); return; }
   console.log('UI window closed');
   shutdown();
 }
@@ -273,6 +318,82 @@ async function handle(req, res) {
     return json(res, 200, { command: buildCommandLine(mpv.path || 'mpv.exe', relayUrl('<session>')) });
   }
 
+  // ---- cast (AirPlay)
+  if (req.method === 'GET' && p === '/api/cast/devices') {
+    const cfg = loadConfig();
+    const devices = await scanDevices();
+    return json(res, 200, { devices: devices.map((d) => ({ ...d, paired: !!(cfg.airplay || {})[d.id] })), last: cfg.lastCast || null });
+  }
+
+  if (req.method === 'GET' && p === '/api/cast/status') return json(res, 200, castStatus());
+
+  // Puts the PIN on the TV. The pairing finishes with /api/cast/pin.
+  if (req.method === 'POST' && p === '/api/cast/pair') {
+    const { device } = await readBody(req);
+    if (!device || !device.host) return json(res, 400, { error: 'Pick a TV first.' });
+    if (pairing) { try { pairing.session.conn.close(); } catch {} pairing = null; }
+    try {
+      pairing = { device, session: await airplay.pairStart(device.host, device.port || 7000) };
+      console.log('[cast] pairing started with', device.name);
+      return json(res, 200, { ok: true });
+    } catch (e) {
+      console.error('[cast]', e);
+      return json(res, 502, { error: `Could not start pairing: ${e.message}` });
+    }
+  }
+
+  if (req.method === 'POST' && p === '/api/cast/pin') {
+    const { pin } = await readBody(req);
+    if (!pairing) return json(res, 400, { error: 'Press Cast first so the TV shows a PIN.' });
+    if (!/^\d{4}$/.test(String(pin || '').trim())) return json(res, 400, { error: 'The PIN is the four digits on the TV screen.' });
+    const { device, session } = pairing;
+    pairing = null;
+    try {
+      const creds = await airplay.pairFinish(session, String(pin).trim());
+      const cfg = loadConfig();
+      cfg.airplay = cfg.airplay || {};
+      cfg.airplay[device.id] = { name: device.name, ...creds };
+      saveConfig(cfg);
+      console.log('[cast] paired with', device.name);
+      return json(res, 200, { ok: true });
+    } catch (e) {
+      console.error('[cast]', e);
+      return json(res, 502, { error: e.message });
+    }
+  }
+
+  if (req.method === 'POST' && p === '/api/cast') {
+    const { m3u8, referer, title, device } = await readBody(req);
+    if (!m3u8 || !/^https?:\/\//i.test(m3u8)) return json(res, 400, { error: 'Paste or convert a stream URL first.' });
+    if (!device || !device.host) return json(res, 400, { error: 'Pick a TV first.' });
+    const cfg = loadConfig();
+    const creds = (cfg.airplay || {})[device.id];
+    if (!creds) return json(res, 409, { error: 'This TV is not paired yet.', code: 'NEED_PAIR' });
+    if (cast) { cast.handle.stop(); await cast.handle.done.catch(() => {}); }
+    try {
+      const url = await lanRelayUrl(relay.create(m3u8, referer || ''), device.host);
+      const handle = await airplay.play({ host: device.host, port: device.port || 7000, creds, url, log: (m) => console.log('[cast]', m) });
+      cast = { device, handle, url, since: new Date().toISOString() };
+      handle.done.then((why) => { console.log('[cast] ended:', why); lastCastEnd = why; if (cast && cast.handle === handle) cast = null; });
+      cfg.lastCast = device.id;
+      remember(cfg, { pageUrl: (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.pageUrl : '') || '', embedUrl: (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.embedUrl : '') || '', m3u8, referer: referer || '', title: title || (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.title : '') || '', at: new Date().toISOString() });
+      saveConfig(cfg);
+      console.log('[cast]', device.name, 'plays', url);
+      return json(res, 200, { ok: true, url, device: device.name });
+    } catch (e) {
+      console.error('[cast]', e);
+      // The TV no longer knows this pairing (removed on the TV, or reset).
+      // Drop ours so the next Cast pairs again.
+      if (/pair-verify/i.test(e.message)) { delete cfg.airplay[device.id]; saveConfig(cfg); return json(res, 409, { error: `${e.message}. Pairing again.`, code: 'NEED_PAIR' }); }
+      return json(res, 502, { error: e.message });
+    }
+  }
+
+  if (req.method === 'POST' && p === '/api/cast/stop') {
+    if (cast) cast.handle.stop();
+    return json(res, 200, { ok: true });
+  }
+
   if (req.method === 'POST' && p === '/api/mpv') {
     const { path: mpvPath } = await readBody(req);
     const cfg = loadConfig();
@@ -342,6 +463,8 @@ async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log('shutting down');
+  if (cast) { try { cast.handle.stop(); } catch {} }
+  if (lanServer) { try { lanServer.close(); } catch {} }
   if (uiProc) { try { uiProc.kill(); } catch {} }
   await closeBrowser();
   server.close(() => process.exit(0));

@@ -133,6 +133,8 @@
   .mpv.missing .dot { background: var(--live); }
   .mpv .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mpv-edit[hidden] { display: none; }
+  .row[hidden], .btn[hidden] { display: none; }
+  select.field { cursor: pointer; }
 
   .recent { display: grid; gap: 6px; }
   .recent-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); }
@@ -221,6 +223,24 @@
     </div>
   </section>
 
+  <section class="card" id="cast-card" aria-labelledby="cast-title">
+    <div class="result-head">
+      <h2 class="title" id="cast-title">Cast to a TV</h2>
+      <button id="cast-scan" class="btn small ghost" type="button">Scan again</button>
+    </div>
+    <div class="row">
+      <select id="cast-device" class="field" aria-label="TV to cast to"></select>
+      <button id="cast-go" class="btn primary" type="button" disabled>Cast</button>
+      <button id="cast-stop" class="btn" type="button" hidden>Stop</button>
+    </div>
+    <div id="cast-pin-row" class="row" hidden>
+      <input id="cast-pin" class="field" type="text" inputmode="numeric" maxlength="4" placeholder="PIN on the TV screen" autocomplete="one-time-code" aria-label="PIN shown on the TV">
+      <button id="cast-pin-ok" class="btn primary" type="button">Pair</button>
+      <button id="cast-pin-cancel" class="btn ghost" type="button">Cancel</button>
+    </div>
+    <div id="cast-status" class="status" role="status" aria-live="polite"></div>
+  </section>
+
   <footer>
     <div class="card" style="gap:10px">
       <div class="mpv" id="mpv">
@@ -284,6 +304,7 @@
     cmdline.textContent = parts.join(' ');
     cmdline.classList.remove('ran');
     streamBtn.disabled = !/^https?:\/\//i.test(m3u8In.value.trim());
+    updateCastBtn();
   };
 
   const fillResult = (r, { fromHistory = false } = {}) => {
@@ -443,6 +464,99 @@
     } catch (e) { checkOut.className = 'status err'; checkOut.textContent = e.message; }
     finally { checkBtn.disabled = false; }
   };
+
+  // ---- cast to a TV (AirPlay)
+  // First Cast on a new TV puts a PIN on its screen; typing it here pairs
+  // once, then Cast runs straight away. The server remembers the pairing.
+  const castSel = $('cast-device'), castBtn = $('cast-go'), castStop = $('cast-stop'), castOut = $('cast-status'), pinRow = $('cast-pin-row'), pinIn = $('cast-pin');
+  let devices = [];
+  let castPoll = null;
+  const castNote = (msg, kind = '', busy = false) => {
+    castOut.className = 'status' + (kind ? ' ' + kind : '');
+    castOut.innerHTML = '';
+    if (busy) { const s = document.createElement('span'); s.className = 'spin'; s.setAttribute('aria-hidden', 'true'); castOut.appendChild(s); }
+    castOut.appendChild(document.createTextNode(msg));
+  };
+  const pickedDevice = () => devices.find((d) => d.id === castSel.value) || null;
+  function updateCastBtn() { castBtn.disabled = !pickedDevice() || !/^https?:\/\//i.test(m3u8In.value.trim()); }
+  const renderDevices = (last) => {
+    castSel.innerHTML = '';
+    if (!devices.length) { const o = document.createElement('option'); o.value = ''; o.textContent = 'No Apple TV found'; castSel.appendChild(o); }
+    for (const d of devices) { const o = document.createElement('option'); o.value = d.id; o.textContent = d.paired ? d.name : `${d.name} (pairs on first cast)`; castSel.appendChild(o); }
+    if (last && devices.some((d) => d.id === last)) castSel.value = last;
+    updateCastBtn();
+  };
+  const scanDevices = async () => {
+    $('cast-scan').disabled = true;
+    castNote('Looking for TVs on this network', '', true);
+    try {
+      const r = await api('/api/cast/devices');
+      devices = r.devices; renderDevices(r.last);
+      if (devices.length) castNote(''); else castNote('Nothing answered. Is the Apple TV awake and on the same network?', 'warn');
+    } catch (e) { castNote(e.message, 'err'); }
+    finally { $('cast-scan').disabled = false; }
+  };
+  const showCasting = (on, text) => {
+    castStop.hidden = !on; castBtn.hidden = on;
+    if (text !== undefined) castNote(text, on ? 'ok' : '');
+    clearInterval(castPoll); castPoll = null;
+    if (!on) return;
+    castPoll = setInterval(async () => {
+      try {
+        const s = await api('/api/cast/status');
+        if (!s.casting) { showCasting(false, s.ended ? `Cast ended: ${s.ended}` : ''); return; }
+        const st = s.status || {};
+        castNote(`Casting to ${s.device}${st.playing ? ', playing' : st.ready === false ? ', buffering' : ''}`, 'ok');
+      } catch {}
+    }, 3000);
+  };
+  const startPairing = async (device) => {
+    castNote(`Asking ${device.name} for a PIN`, '', true);
+    await api('/api/cast/pair', { device });
+    pinRow.hidden = false; pinIn.value = ''; pinIn.focus();
+    castNote(`${device.name} is showing a 4-digit PIN. Type it here.`, 'warn');
+  };
+  const doCast = async () => {
+    const device = pickedDevice();
+    const m3u8 = m3u8In.value.trim(), referer = refIn.value.trim();
+    if (!device) return castNote('Pick a TV first. Press Scan again if the list is empty.', 'err');
+    if (!/^https?:\/\//i.test(m3u8)) return castNote('Convert a page first, or paste an m3u8 URL into the Stream field.', 'err');
+    castBtn.disabled = true;
+    castNote(`Sending the stream to ${device.name}`, '', true);
+    try {
+      const r = await api('/api/cast', { m3u8, referer, title: currentTitle, device });
+      showCasting(true, `Casting to ${r.device}. The TV takes a few seconds to start.`);
+      loadState().catch(() => {});
+    } catch (e) {
+      if (e.code === 'NEED_PAIR') { try { await startPairing(device); } catch (e2) { castNote(e2.message, 'err'); } }
+      else castNote(e.message, 'err');
+    } finally { updateCastBtn(); }
+  };
+  const doPin = async () => {
+    const pin = pinIn.value.replace(/\D/g, '');
+    if (pin.length !== 4) { castNote('The PIN is the four digits on the TV screen.', 'err'); pinIn.focus(); return; }
+    $('cast-pin-ok').disabled = true;
+    castNote('Pairing', '', true);
+    try {
+      await api('/api/cast/pin', { pin });
+      pinRow.hidden = true;
+      toast('Paired');
+      devices = devices.map((d) => (d.id === castSel.value ? { ...d, paired: true } : d));
+      renderDevices(castSel.value);
+      await doCast();
+    } catch (e) { castNote(e.message, 'err'); pinIn.select(); }
+    finally { $('cast-pin-ok').disabled = false; }
+  };
+  castBtn.addEventListener('click', doCast);
+  castStop.addEventListener('click', async () => { castStop.disabled = true; try { await api('/api/cast/stop', {}); } catch {} castStop.disabled = false; showCasting(false, 'Stopped.'); });
+  $('cast-scan').addEventListener('click', scanDevices);
+  $('cast-pin-ok').addEventListener('click', doPin);
+  $('cast-pin-cancel').addEventListener('click', () => { pinRow.hidden = true; castNote(''); });
+  pinIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doPin(); } });
+  castSel.addEventListener('change', updateCastBtn);
+  m3u8In.addEventListener('input', updateCastBtn);
+  scanDevices();
+  api('/api/cast/status').then((s) => { if (s.casting) showCasting(true, `Casting to ${s.device}`); }).catch(() => {});
 
   // ---- wiring
   convertBtn.addEventListener('click', doConvert);
