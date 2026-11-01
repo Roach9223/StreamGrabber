@@ -577,7 +577,7 @@ async function resolve(inputUrl, onLog) {
       referer: chosen,
       embedUrl,
       pageUrl: target,
-      method,
+      method: best.decoded ? 'script' : (best.method || 'network'),
       verified,
       status,
       reason,
