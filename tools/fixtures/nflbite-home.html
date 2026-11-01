@@ -1,0 +1,958 @@
+<style>
+    /* Your existing styles */
+    .watch-cls {
+        background-color: var(--mainColor, #EC4750) !important;
+        color: #fff !important;
+        float: right;
+        border-radius: 20px;
+        box-shadow: 0 4px 10px rgba(236, 71, 80, 0.3);
+    }
+    .score {
+        margin-left: 8px;
+        font-weight: 800;
+        color: var(--mainColor, #EC4750);
+        background: #ffe5e6;
+        padding: 2px 8px;
+        border-radius: 6px;
+    }
+    .tabs-box {
+        background: #fff;
+        border-radius: 50px;
+        padding: 8px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        display: inline-flex;
+    }
+    .btn-f {
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+    .btn-f.btn-danger { 
+        background-color: var(--mainColor, #EC4750); 
+        border-color: var(--mainColor, #EC4750); 
+        box-shadow: 0 4px 12px rgba(236, 71, 80, 0.4); 
+    }
+
+    /* --- NEW CUSTOM BANNERS CSS --- */
+    .custom-banner-card {
+        background-color: #0f172a; /* Dark background from screenshot */
+        border: 1px solid #1e3a5f; /* Blueish border */
+        border-radius: 12px;
+        padding: 16px 24px;
+        margin-bottom: 16px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .text-glow-cyan {
+        color: #00e5ff; /* Cyan color */
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        text-shadow: 0 0 8px rgba(0, 229, 255, 0.4);
+    }
+    .btn-blue-solid {
+        background-color: #0066cc;
+        color: #fff !important;
+        font-weight: 800;
+        font-size: 13px;
+        padding: 8px 16px;
+        border-radius: 6px;
+        letter-spacing: 0.5px;
+        transition: all 0.2s;
+        text-transform: uppercase;
+    }
+    .btn-blue-solid:hover {
+        background-color: #005bb5;
+        transform: translateY(-2px);
+        color: #fff;
+    }
+    .telegram-circle {
+        background: #fff;
+        color: #000;
+        width: 45px;
+        height: 45px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        margin-right: 20px;
+    }
+    
+    @media (max-width: 767px) {
+        .tb-flex-col { flex-direction: column !important; text-align: center; }
+        .telegram-circle { margin-right: 0; margin-bottom: 15px; }
+    }
+</style>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name='impact-site-verification' value='3ceaa92f-1eb8-410f-a6e5-297592bba0e0'>
+    <link rel="icon" type="image/x-icon" href="https://nflbite.is/nflbite.png">
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Modern Font Injection -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/all.min.css">
+    <link rel="stylesheet" href="/css/nflstyle.css">
+ 
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-GBBTM4ZWQD"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-GBBTM4ZWQD');
+    </script>
+   
+    <style>      
+       /* --- MODERN GLOBAL UI DESIGN SYSTEM --- */
+       :root {
+           --mainColor: #EC4750;
+           --darkBg: #1a1a24;
+           --cardBg: #ffffff;
+           --shadow-sm: 0 4px 6px rgba(0,0,0,0.05);
+           --shadow-lg: 0 10px 25px rgba(0,0,0,0.08);
+           --radius: 12px;
+       }
+       body {
+           font-family: 'Inter', sans-serif;
+           background-color: #f4f6f9 !important;
+           color: #333;
+       }
+       
+       /* Modernized News Section */
+       .news-bg-main {
+           background: linear-gradient(135deg, var(--mainColor), #d43b43);
+           padding-top: 3rem !important;
+           padding-bottom: 3rem !important;
+           border-radius: var(--radius);
+           box-shadow: var(--shadow-lg);
+       }
+       .news-heading {
+           color: #fff;
+           font-weight: 800;
+           font-size: 2rem;
+           margin-bottom: 30px;
+       }
+       .news-container { text-align: center; }
+       .image-container {
+           border-radius: var(--radius);
+           overflow: hidden;
+           margin-bottom: 15px;
+       }
+       .image-container img {
+           transition: transform 0.4s ease;
+       }
+       .hover-box:hover .image-container img {
+           transform: scale(1.05);
+       }
+       
+       /* General Card Hover Effects */
+       .hover-box {
+           border-radius: var(--radius);
+           transition: all 0.3s ease;
+           box-shadow: var(--shadow-sm);
+           border: 1px solid #eee;
+       }
+       .hover-box:hover {
+           transform: translateY(-5px);
+           box-shadow: var(--shadow-lg);
+       }
+    </style>
+    
+    <link rel="canonical" href="https://www.nflbite.is" />
+    
+    <meta name="robots" content="index,follow"/>
+    <meta name="googlebot" content="index,follow"/>
+    <meta name="next-head-count" content="6"/>
+    
+                                        <title> Reddit NFL Streams Free | NFLBITE  </title>
+                <meta name="description" content="NFLBITE, NFLBITE.COM , NFLBITE LIVE , NFLBITE STREAMS , NFLBITE FREE. NFLBite is the best one stop solution for all NFL games live streams with 100+ links."/>
+                        </head>
+<body class="bg-white">
+    <div class="Wraper">
+        <div class="container">
+            <style>
+  /* Modern Navbar Styling */
+  .header.bg-main {
+      background: var(--darkBg, #1a1a24) !important;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+      border-radius: 0 0 12px 12px;
+  }
+  
+  /* --- UPGRADED 2-COLUMN DROPDOWN --- */
+  .dropdown-content {
+      display: none;
+      position: absolute;
+      right: -20px; /* Aligns the menu slightly left so it doesn't overflow the screen */
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      min-width: 480px !important; /* Wide enough for 2 columns */
+      z-index: 1000;
+      padding: 15px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.3s ease;
+  }
+  .dropdown:hover .dropdown-content {
+      display: grid; /* Uses CSS Grid for perfect columns */
+      grid-template-columns: 1fr 1fr; /* 2 equal columns */
+      column-gap: 10px;
+      row-gap: 4px;
+      opacity: 1;
+      transform: translateY(0);
+  }
+  .dropdown-content a {
+      display: block; /* Fixes the bunching issue */
+      color: #333 !important;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap; /* Forces team names to stay on one line */
+      border-radius: 6px;
+      transition: all 0.2s;
+  }
+  .dropdown-content a:hover {
+      background-color: #f4f6f9;
+      color: var(--mainColor, #EC4750) !important;
+      padding-left: 22px; /* Smooth indent hover effect */
+  }
+
+  /* Team Logo Hover Effects */
+  .team-logo-img {
+      max-width: 45px;
+      transition: all 0.3s ease;
+      border-radius: 50%;
+  }
+  .team-logo-img:hover {
+      transform: translateY(-5px) scale(1.1);
+      box-shadow: 0 5px 15px rgba(236, 71, 80, 0.4);
+      background: #fff;
+  }
+
+  /* Mobile Responsive Navbar */
+  @media only screen and (max-width: 767px) {
+      .nav-res {
+          position: fixed;
+          top: 0;
+          left: -100%;
+          width: 80%;
+          height: 100vh;
+          background: var(--darkBg, #1a1a24);
+          z-index: 9999;
+          transition: left 0.4s ease;
+          box-shadow: 5px 0 15px rgba(0,0,0,0.5);
+          overflow-y: auto;
+      }
+      .nav-res.leftSlide { left: 0; }
+      
+      /* Mobile Dropdown Overrides */
+      .dropdown-content {
+          position: static;
+          min-width: 100% !important;
+          box-shadow: none;
+          grid-template-columns: 1fr; /* Switch to 1 column on mobile */
+          padding: 10px 0;
+      }
+      .dropdown-content a { padding: 12px 20px; }
+  }
+</style>
+
+
+<header id="header" class="header bg-main py-3 px-3">
+    <div class="row no-gutters align-items-center">
+        <div class="col-11 col-lg-3 px-4">
+            <a href="https://www.nflbite.is" class="text-u-h text-white d-block">
+                <img width="200" height="auto" border="0" align="center" alt="Reddit NFL Streams" src="https://www.nflbite.is/images/logonflbite.png"/>
+            </a>
+        </div>
+        <div class="col-1 d-lg-none text-right">
+            <i class="fas fa-bars font-24 text-white showBtn pointer"></i>
+        </div>
+        <div class="col-lg-9 col-12 nav-res d-lg-flex justify-content-end align-items-center" id="showDiv">
+            <span class="font-weight-bolder text-white font-24 float-right p-3 pointer showBtn d-lg-none">X</span>
+            <nav class="w-100">
+                <ul class="d-flex flex-wrap align-items-center justify-content-lg-end m-0 p-0" style="list-style: none;">
+                    <li><a href="https://www.nflbite.is/nflstreams/" class="text-white font-16 px-3 font-weight-bold">Reddit NFL Streams</a></li>
+                    
+                                                            
+                    <li><a href="https://www.nflbite.is/live-scores/" class="text-white font-16 px-3 font-weight-bold">Scores</a></li>
+                    <li><a href="https://www.nflbite.is/nfl-redzone-live-stream/" class="text-white font-16 px-3 font-weight-bold">NFL RedZone</a></li>
+                    
+                    <li class="position-relative dropdown">
+                        <a class="text-white font-16 px-3 font-weight-bold pointer">Teams <i class="fas fa-chevron-down ml-1" style="font-size: 12px;"></i></a>
+                        <div class="dropdown-content">
+                                                            <a href="https://nflbite.is/teams/Arizona-Cardinals-live-stream/">Arizona Cardinals</a>
+                                                            <a href="https://nflbite.is/teams/Chicago-Bears-live-stream/">Chicago Bears</a>
+                                                            <a href="https://nflbite.is/teams/Green-Bay-Packers-live-stream/">Green Bay Packers</a>
+                                                            <a href="https://nflbite.is/teams/New-York-Giants-live-stream/">New York Giants</a>
+                                                            <a href="https://nflbite.is/teams/Detroit-Lions-live-stream/">Detroit Lions</a>
+                                                            <a href="https://nflbite.is/teams/Washington-Commanders-live-stream/">Washington Commanders</a>
+                                                            <a href="https://nflbite.is/teams/Philadelphia-Eagles-live-stream/">Philadelphia Eagles</a>
+                                                            <a href="https://nflbite.is/teams/Pittsburgh-Steelers-live-stream/">Pittsburgh Steelers</a>
+                                                            <a href="https://nflbite.is/teams/Los-Angeles-Rams-live-stream/">Los Angeles Rams</a>
+                                                            <a href="https://nflbite.is/teams/San-Francisco-49ers-live-stream/">San Francisco 49ers</a>
+                                                            <a href="https://nflbite.is/teams/Cleveland-Browns-live-stream/">Cleveland Browns</a>
+                                                            <a href="https://nflbite.is/teams/Indianapolis-Colts-live-stream/">Indianapolis Colts</a>
+                                                            <a href="https://nflbite.is/teams/Dallas-Cowboys-live-stream/">Dallas Cowboys</a>
+                                                            <a href="https://nflbite.is/teams/Kansas-City-Chiefs-live-stream/">Kansas City Chiefs</a>
+                                                            <a href="https://nflbite.is/teams/Los-Angeles-Chargers-live-stream/">Los Angeles Chargers</a>
+                                                            <a href="https://nflbite.is/teams/Denver-Broncos-live-stream/">Denver Broncos</a>
+                                                            <a href="https://nflbite.is/teams/New-York-Jets-live-stream/">New York Jets</a>
+                                                            <a href="https://nflbite.is/teams/New-England-Patriots-live-stream/">New England Patriots</a>
+                                                            <a href="https://nflbite.is/teams/Las-Vegas-Raiders-live-stream/">Las Vegas Raiders</a>
+                                                            <a href="https://nflbite.is/teams/Tennessee-Titans-live-stream/">Tennessee Titans</a>
+                                                            <a href="https://nflbite.is/teams/Houston-Texans-live-stream/">Houston Texans</a>
+                                                            <a href="https://nflbite.is/teams/Minnesota-Vikings-live-stream/">Minnesota Vikings</a>
+                                                            <a href="https://nflbite.is/teams/Atlanta-Falcons-live-stream/">Atlanta Falcons</a>
+                                                            <a href="https://nflbite.is/teams/Miami-Dolphins-live-stream/">Miami Dolphins</a>
+                                                            <a href="https://nflbite.is/teams/New-Orleans-Saints-live-stream/">New Orleans Saints</a>
+                                                            <a href="https://nflbite.is/teams/Cincinnati-Bengals-live-stream/">Cincinnati Bengals</a>
+                                                            <a href="https://nflbite.is/teams/Seattle-Seahawks-live-stream/">Seattle Seahawks</a>
+                                                            <a href="https://nflbite.is/teams/Tampa-Bay-Buccaneers-live-stream/">Tampa Bay Buccaneers</a>
+                                                            <a href="https://nflbite.is/teams/Carolina-Panthers-live-stream/">Carolina Panthers</a>
+                                                            <a href="https://nflbite.is/teams/Baltimore-Ravens-live-stream/">Baltimore Ravens</a>
+                                                    </div>
+                    </li>
+                    <li><a href="https://www.nflbite.is/nflnews/" class="text-white font-16 px-3 font-weight-bold">NFL News</a></li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</header>            <main>
+                <div class="container pt-4">
+                    <center class="mb-4">  
+                        <a href="https://twitter.com/NFLBiteReddit_" class="twitter-follow-button" data-show-count="false">Follow @NFLBITE_REDDIT</a>
+                        <script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>
+                    </center>  
+                    <section class="shedule py-4">
+    <div class="container">
+        
+        <!-- BANNER 1: ANNOUNCEMENT -->
+        <div class="custom-banner-card text-center mt-2">
+            <span class="text-white" style="font-size: 16px; font-weight: 500;">
+                🔥 <span class="text-glow-cyan">FASTER. SMOOTHER. BETTER.</span> The NFLbite you love, now with a massive speed boost and way fewer ads.
+            </span>
+        </div>
+
+      <!-- BANNER 2: TELEGRAM -->
+        <div class="custom-banner-card d-flex align-items-center justify-content-center tb-flex-col mb-4">
+            <div class="telegram-circle">
+                <!-- Pure SVG Telegram Icon (Bulletproof) -->
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" width="24" height="24" fill="#0f172a" style="margin-right: 2px; margin-top: 2px;">
+                    <path d="M446.7 98.6l-67.6 318.8c-5.1 22.5-18.4 28.1-37.3 17.5l-103-75.9-49.7 47.8c-5.5 5.5-10.1 10.1-20.7 10.1l7.4-104.9 190.9-172.5c8.3-7.4-1.8-11.5-12.9-4.1L117.8 284 16.2 252.2c-22.1-6.9-22.5-22.1 4.6-32.7L418.2 66.4c18.4-6.9 34.5 4.1 28.5 32.2z"/>
+                </svg>
+            </div>
+           <a href="http://t.me/nflbite_official" class="btn btn-blue-solid"> <div class="text-left text-center-mobile">
+                <p class="mb-2" style="font-size: 16px;">
+                    <span class="text-white" style="font-weight: 500;">Websites go down. Our links stay live.</span> 
+                    <span class="text-glow-cyan">JOIN THE TELEGRAM</span>
+                </p>
+                FIND LINKS ADS FREE
+            </div></a>
+        </div>
+
+        <!-- Teams List Desktop -->
+        <div class="text-center show-desktop mb-4">
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Arizona-Cardinals-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Arizona Cardinals.png?v=1.3" width="45" alt="Arizona Cardinals" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Chicago-Bears-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Chicago Bears.png?v=1.3" width="45" alt="Chicago Bears" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Green-Bay-Packers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Green Bay Packers.png?v=1.3" width="45" alt="Green Bay Packers" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/New-York-Giants-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/New York Giants.png?v=1.3" width="45" alt="New York Giants" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Detroit-Lions-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Detroit Lions.png?v=1.3" width="45" alt="Detroit Lions" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Washington-Commanders-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Washington Commanders.png?v=1.3" width="45" alt="Washington Commanders" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Philadelphia-Eagles-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Philadelphia Eagles.png?v=1.3" width="45" alt="Philadelphia Eagles" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Pittsburgh-Steelers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Pittsburgh Steelers.png?v=1.3" width="45" alt="Pittsburgh Steelers" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Los-Angeles-Rams-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Los Angeles Rams.png?v=1.3" width="45" alt="Los Angeles Rams" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/San-Francisco-49ers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/San Francisco 49ers.png?v=1.3" width="45" alt="San Francisco 49ers" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Cleveland-Browns-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Cleveland Browns.png?v=1.3" width="45" alt="Cleveland Browns" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Indianapolis-Colts-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Indianapolis Colts.png?v=1.3" width="45" alt="Indianapolis Colts" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Dallas-Cowboys-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Dallas Cowboys.png?v=1.3" width="45" alt="Dallas Cowboys" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Kansas-City-Chiefs-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Kansas City Chiefs.png?v=1.3" width="45" alt="Kansas City Chiefs" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Los-Angeles-Chargers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Los Angeles Chargers.png?v=1.3" width="45" alt="Los Angeles Chargers" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Denver-Broncos-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Denver Broncos.png?v=1.3" width="45" alt="Denver Broncos" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/New-York-Jets-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/New York Jets.png?v=1.3" width="45" alt="New York Jets" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/New-England-Patriots-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/New England Patriots.png?v=1.3" width="45" alt="New England Patriots" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Las-Vegas-Raiders-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Las Vegas Raiders.png?v=1.3" width="45" alt="Las Vegas Raiders" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Tennessee-Titans-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Tennessee Titans.png?v=1.3" width="45" alt="Tennessee Titans" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Houston-Texans-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Houston Texans.png?v=1.3" width="45" alt="Houston Texans" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Minnesota-Vikings-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Minnesota Vikings.png?v=1.3" width="45" alt="Minnesota Vikings" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Atlanta-Falcons-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Atlanta Falcons.png?v=1.3" width="45" alt="Atlanta Falcons" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Miami-Dolphins-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Miami Dolphins.png?v=1.3" width="45" alt="Miami Dolphins" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/New-Orleans-Saints-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/New Orleans Saints.png?v=1.3" width="45" alt="New Orleans Saints" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Cincinnati-Bengals-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Cincinnati Bengals.png?v=1.3" width="45" alt="Cincinnati Bengals" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Seattle-Seahawks-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Seattle Seahawks.png?v=1.3" width="45" alt="Seattle Seahawks" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Tampa-Bay-Buccaneers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Tampa Bay Buccaneers.png?v=1.3" width="45" alt="Tampa Bay Buccaneers" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Carolina-Panthers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Carolina Panthers.png?v=1.3" width="45" alt="Carolina Panthers" />
+                </a>
+                            <a class="teams-logo d-inline-block m-1" href="https://nflbite.is/teams/Baltimore-Ravens-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Baltimore Ravens.png?v=1.3" width="45" alt="Baltimore Ravens" />
+                </a>
+                    </div>
+        
+        <div class="text-center mb-5">
+            <div class="tabs-box">
+                <a href="https://www.nflbite.is/date/yesterday" class="btn-f btn btn-light text-muted rounded-pill px-4 py-2">Last Week</a>
+                <a href="https://www.nflbite.is/date/today" class="btn-f btn btn-danger mx-2 rounded-pill px-4 py-2">Current Week</a>
+                <a href="https://www.nflbite.is/date/tomorrow" class="btn-f btn btn-light text-muted rounded-pill px-4 py-2">Next Week</a>
+            </div>
+        </div>
+        
+        <div class="bg-main p-4 rounded" style="background: var(--darkBg); box-shadow: var(--shadow-lg);">
+            <div class="d-flex align-items-center mb-4">
+                <div class="bg-white p-2 rounded-circle d-inline-flex align-items-center justify-content-center" style="width:45px; height:45px;">
+                    <img src="/images/nfllogo.png" alt="logo pic" class="img-fluid">
+                </div> 
+                <h4 class="text-white ml-3 mb-0 font-weight-bold">NFL STREAMS</h4>
+            </div>
+            
+            <div class="row">
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://links.nflbite.run/NFL-Redzone-vs-Live/80079" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Live.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Live
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/NFL Redzone.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        NFL Redzone
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://links.nflbite.run/NFL-NETWORK-vs-Live/80080" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Live.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Live
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/NFL NETWORK.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        NFL NETWORK
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://links.nflbite.run/Los-Angeles-Rams-vs-Los-Angeles-Chargers/69601" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Los Angeles Rams.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Los Angeles Rams
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Los Angeles Chargers.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Los Angeles Chargers
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://links.nflbite.run/Miami-Dolphins-vs-New-England-Patriots/69602" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Miami Dolphins.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Miami Dolphins
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/New England Patriots.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        New England Patriots
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://links.nflbite.run/Denver-Broncos-vs-Kansas-City-Chiefs/69603" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Denver Broncos.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Denver Broncos
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Kansas City Chiefs.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Kansas City Chiefs
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://links.nflbite.run/Washington-Commanders-vs-Philadelphia-Eagles/69604" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        Tomorrow                                    </span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Washington Commanders.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Washington Commanders
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Philadelphia Eagles.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Philadelphia Eagles
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://links.nflbite.run/Seattle-Seahawks-vs-Chicago-Bears/69605" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        Tomorrow                                    </span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Seattle Seahawks.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Seattle Seahawks
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Chicago Bears.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Chicago Bears
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://hoofoot.is/New-York-Jets-vs-Las-Vegas-Raiders/79253" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                            <span class="font-weight-bolder py-1 px-3 font-12 watch-cls"><i class="fas fa-play mr-1"></i> Highlights</span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/New York Jets.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        New York Jets
+                                                                                    <span class="score">33</span>
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Las Vegas Raiders.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Las Vegas Raiders
+                                                                                    <span class="score">38</span>
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://hoofoot.is/Dallas-Cowboys-vs-Arizona-Cardinals/69593" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                            <span class="font-weight-bolder py-1 px-3 font-12 watch-cls"><i class="fas fa-play mr-1"></i> Highlights</span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Dallas Cowboys.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Dallas Cowboys
+                                                                                    <span class="score">30</span>
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Arizona Cardinals.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Arizona Cardinals
+                                                                                    <span class="score">33</span>
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://hoofoot.is/Jacksonville-Jaguars-vs-Indianapolis-Colts/69594" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                            <span class="font-weight-bolder py-1 px-3 font-12 watch-cls"><i class="fas fa-play mr-1"></i> Highlights</span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Jacksonville Jaguars.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Jacksonville Jaguars
+                                                                                    <span class="score">42</span>
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Indianapolis Colts.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Indianapolis Colts
+                                                                                    <span class="score">7</span>
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://hoofoot.is/Pittsburgh-Steelers-vs-Cleveland-Browns/69595" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                            <span class="font-weight-bolder py-1 px-3 font-12 watch-cls"><i class="fas fa-play mr-1"></i> Highlights</span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Pittsburgh Steelers.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Pittsburgh Steelers
+                                                                                    <span class="score">27</span>
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Cleveland Browns.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Cleveland Browns
+                                                                                    <span class="score">6</span>
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="http://hoofoot.is/Tampa-Bay-Buccaneers-vs-Atlanta-Falcons/69596" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                            <span class="font-weight-bolder py-1 px-3 font-12 watch-cls"><i class="fas fa-play mr-1"></i> Highlights</span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Tampa Bay Buccaneers.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Tampa Bay Buccaneers
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Atlanta Falcons.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Atlanta Falcons
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://hoofoot.is/Buffalo-Bills-vs-Baltimore-Ravens/69597" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                            <span class="font-weight-bolder py-1 px-3 font-12 watch-cls"><i class="fas fa-play mr-1"></i> Highlights</span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Buffalo Bills.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Buffalo Bills
+                                                                                    <span class="score">36</span>
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Baltimore Ravens.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Baltimore Ravens
+                                                                                    <span class="score">10</span>
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://hoofoot.is/Detroit-Lions-vs-Minnesota-Vikings/69598" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                            <span class="font-weight-bolder py-1 px-3 font-12 watch-cls"><i class="fas fa-play mr-1"></i> Highlights</span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Detroit Lions.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Detroit Lions
+                                                                                    <span class="score">19</span>
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Minnesota Vikings.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Minnesota Vikings
+                                                                                    <span class="score">15</span>
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-6 col-12 mb-4">
+                                               
+<a href="https://hoofoot.is/Cincinnati-Bengals-vs-Tennessee-Titans/69600" class="text-decoration-none">
+                                <div class="p-4 bg-white hover-box h-100">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                                    <span class="text-muted font-weight-bold font-14">
+                                        <span class='text-danger'><i class='fas fa-circle blink'></i> Live Now</span>                                    </span>
+                                                                            <span class="font-weight-bolder py-1 px-3 font-12 watch-cls"><i class="fas fa-play mr-1"></i> Highlights</span>
+                                                                    </div>
+                                
+                                                                
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Cincinnati Bengals.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Cincinnati Bengals
+                                                                                    <span class="score">43</span>
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3">
+                                    <img style="width:40px;height:40px; object-fit:contain;" src="/images/teams/Tennessee Titans.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold text-dark font-18 w-100 d-flex justify-content-between">
+                                        Tennessee Titans
+                                                                                    <span class="score">36</span>
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                            </div>
+        </div>
+</section>
+
+<!-- News & SEO sections remain functionally identical below this point... -->
+<!-- Ensure you paste your original News & SEO logic here -->
+                </div>
+            </main>
+            <br><br>
+            <footer id="footer" class="footer py-5" style="background: var(--darkBg); color: #fff;">
+    <div class="container">
+        <div class="row text-center mb-4">
+            <div class="col-12">
+                <h4 class="font-weight-bold mb-3" style="font-size: 1.2rem; letter-spacing: 1px;">Reddit NFL Streams | NFL Streams | NFLbite Live Stream</h4>
+                
+                <div class="d-flex flex-wrap justify-content-center align-items-center mt-4" style="gap: 15px; font-weight: 600;">
+                    <a href="https://totalsporteki.is" class="text-white text-decoration-none hover-red">TOTALSPORTEK</a>
+                    <span class="text-muted">|</span>
+                      <a href="https://f1streams.st/" class="text-white text-decoration-none hover-red">F1 STREAMS</a>
+                    <span class="text-muted">|</span>
+                    <a href="https://www.footybitex.is/" class="text-white text-decoration-none hover-red">FOOTYBITE</a>
+                    <span class="text-muted">|</span>
+                    <a href="https://nbabitez.is/" class="text-white text-decoration-none hover-red">NBABITE</a>
+                    <span class="text-muted">|</span>
+                    <a href="https://sportsurge24.is/" class="text-white text-decoration-none hover-red">SPORTSURGE</a>
+                    <span class="text-muted">|</span>
+                    <a href="https://www.nflbite.is/" class="text-white text-decoration-none" style="color: var(--mainColor) !important;">NFLBITE</a>
+                    <span class="text-muted">|</span>
+                    <a href="https://soccerstreamsz.app/" class="text-white text-decoration-none hover-red">SOCCER STREAMS</a>
+                    <span class="text-muted">|</span>
+                    <a href="https://hofoot.is/" class="text-white text-decoration-none hover-red">Football Highlights</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="row mt-4 pt-4 border-top border-secondary text-center">
+            <div class="col-12 mx-auto" style="max-width: 800px;">
+                <p class="font-12 text-muted mb-4">
+                    Disclaimer: None of the videos is hosted by this site. Streams hosted on external sites like Youtube etc are provided with links here. This site is not responsible for the legality of the content. For legal issues, please contact appropriate media file owners/hosters.
+                </p>
+                <a href="https://www.dmca.com/" class="d-inline-block hover-box p-2 bg-white rounded">
+                    <img src="/dmcaproteted.png" alt="DMCA PROTECTED BY DMCA.COM" width="120" height="auto">
+                </a>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<style>
+    .hover-red:hover { color: var(--mainColor) !important; }
+</style>        </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script>
+        $(document).ready(function () {
+            $(".showBtn").click(function () {
+                $("#showDiv").toggleClass('leftSlide');
+            });
+        });
+    </script>
+</body>
+</html>

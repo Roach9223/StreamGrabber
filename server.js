@@ -30,6 +30,7 @@ const { resolve, closeBrowser, fetchManifest, warm } = require('./resolver');
 const { findBrowser } = require('./browsers');
 const relay = require('./relay');
 const airplay = require('./airplay');
+const nflbite = require('./nflbite');
 
 const args = process.argv.slice(2);
 const NO_OPEN = args.includes('--no-open');
@@ -320,6 +321,16 @@ async function handle(req, res) {
     return json(res, 200, { command: buildCommandLine(mpv.path || 'mpv.exe', relayUrl('<session>')) });
   }
 
+  // ---- football board (nflbite)
+  if (req.method === 'GET' && p === '/api/nfl/board') {
+    try { return json(res, 200, await nflbite.board({ fresh: url.searchParams.has('fresh') })); }
+    catch (e) { return json(res, 502, { error: `Could not read the nflbite board: ${e.message}` }); }
+  }
+  if (req.method === 'GET' && p === '/api/nfl/streams') {
+    try { return json(res, 200, await nflbite.streams(url.searchParams.get('url') || '')); }
+    catch (e) { return json(res, 502, { error: `Could not read the game page: ${e.message}` }); }
+  }
+
   // ---- cast (AirPlay)
   if (req.method === 'GET' && p === '/api/cast/devices') {
     const cfg = loadConfig();
@@ -445,7 +456,7 @@ function openUi(urlStr) {
   if (found) {
     const profile = path.join(CONFIG_DIR, 'ui-profile');
     uiProc = spawn(found.exe, [
-      `--app=${urlStr}`, `--user-data-dir=${profile}`, '--window-size=780,920', '--no-first-run', '--no-default-browser-check', '--disable-features=Translate,MediaRouter', '--disable-extensions',
+      `--app=${urlStr}`, `--user-data-dir=${profile}`, '--window-size=1180,820', '--no-first-run', '--no-default-browser-check', '--disable-features=Translate,MediaRouter', '--disable-extensions',
     ], { stdio: 'ignore', detached: false });
     const started = Date.now();
     uiProc.on('exit', () => {

@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node server.js",
     "resolve": "node resolve.js",
-    "test": "node tools/test-relay.js && node tools/test-airplay.js",
+    "test": "node tools/test-relay.js && node tools/test-airplay.js && node tools/test-nflbite.js",
     "icon": "node tools/make-icon.js",
     "build": "node tools/build.js"
   },
