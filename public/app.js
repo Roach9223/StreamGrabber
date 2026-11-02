@@ -335,13 +335,20 @@
   };
   // nflbite stamps kickoffs as "01 Nov 09:25 PM" in UTC (the 4:25 PM ET game read 09:25 PM
   // on Nov 1, 2026). Show that in local time; any other label passes through.
-  const whenLabel = (when) => {
+  const kickoff = (when) => {
     const m = /^(\d{1,2}) (\w{3}) (\d{1,2}):(\d{2}) (AM|PM)$/i.exec(String(when || '').trim());
-    if (!m) return when || 'Later';
+    if (!m) return null;
     const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-    const mon = months.indexOf(m[2].toLowerCase()); if (mon < 0) return when;
+    const mon = months.indexOf(m[2].toLowerCase()); if (mon < 0) return null;
     let h = Number(m[3]) % 12; if (/pm/i.test(m[5])) h += 12;
-    const d = new Date(Date.UTC(new Date().getUTCFullYear(), mon, Number(m[1]), h, Number(m[4])));
+    return new Date(Date.UTC(new Date().getUTCFullYear(), mon, Number(m[1]), h, Number(m[4])));
+  };
+  // The badge is unreliable, so a game that kicked off in the last 4 hours counts as live (overtime games run close to that).
+  const GAME_MS = 4 * 60 * 60 * 1000;
+  const inProgress = (g) => { const d = kickoff(g.when); return !!d && d <= Date.now() && Date.now() - d < GAME_MS; };
+  const whenLabel = (when) => {
+    const d = kickoff(when);
+    if (!d) return when || 'Later';
     const sameDay = d.toDateString() === new Date().toDateString();
     const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
     return sameDay ? `Kickoff ${time}` : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
@@ -388,7 +395,7 @@
       const rows = el('div', 'rows'); for (const c of liveChannels) rows.appendChild(gameRow(c, i++)); boardEl.appendChild(rows);
     }
     if (board.upcoming.length) {
-      boardEl.appendChild(sectionHead(board.live.length ? 'Coming up' : 'On the board', `${board.upcoming.length}`, false));
+      boardEl.appendChild(sectionHead('Coming up', `${board.upcoming.length}`, false));
       const rows = el('div', 'rows'); for (const g of board.upcoming) rows.appendChild(gameRow(g, i++, { live: false })); boardEl.appendChild(rows);
     }
     if (!total && !board.upcoming.length) {
@@ -433,6 +440,8 @@
     }
     try {
       board = await api('/api/nfl/board' + (fresh ? '?fresh=1' : ''));
+      board.live.push(...board.upcoming.filter(inProgress));
+      board.upcoming = board.upcoming.filter((g) => !inProgress(g));
       boardAt = Date.now();
       gameStreams.clear();
       renderBoard();
