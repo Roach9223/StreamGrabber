@@ -230,5 +230,6 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
   .top .paste-wrap { width: 100%; margin-left: 0; }
   .views { overflow: visible; }
   .row .acts .ghost { display: none; }
+  .row .src { white-space: normal; }
   .dock { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
 }
