@@ -1,5 +1,6 @@
 'use strict';
-// nflbite.is: the board of games and the stream list behind each one.
+// nflbite.is: parsers for the board of games and the stream list behind each one.
+// sports.js fetches the pages and wraps these for every league.
 //
 // The home page is a grid of cards, each a link to a game page on
 // links.nflbite.run. A card says "Live Now" or when the game is (Tomorrow,
@@ -13,8 +14,6 @@
 
 const { UA } = require('./resolver');
 
-const HOME = 'https://www.nflbite.is/';
-const BOARD_TTL = 60000;
 
 const strip = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -70,9 +69,10 @@ function parseStreams(html) {
 }
 
 const REP = { platinum: 3, gold: 2, silver: 1 };
-const QUAL = { fhd: 3, hd: 2, sd: 1 };
+// "FHD", "1080p 60FPS" and "4K" sit above "HD" and "720p", which sit above "SD".
+const qual = (q) => { q = String(q || '').toLowerCase(); return /fhd|1080|4k|2160/.test(q) ? 3 : /hd|720/.test(q) ? 2 : /sd|480|360/.test(q) ? 1 : 0; };
 function rank(rows) {
-  const score = (r) => [r.thanks || 0, REP[String(r.reputation).toLowerCase()] || 0, QUAL[String(r.quality).toLowerCase()] || 0, -(r.ads || 0)];
+  const score = (r) => [r.thanks || 0, REP[String(r.reputation).toLowerCase()] || 0, qual(r.quality), -(r.ads || 0)];
   return [...rows].sort((a, b) => {
     const x = score(a), y = score(b);
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
@@ -93,21 +93,4 @@ async function get(url) {
   } finally { clearTimeout(t); }
 }
 
-let boardCache = null; // { at, board }
-async function board({ fresh = false } = {}) {
-  if (!fresh && boardCache && Date.now() - boardCache.at < BOARD_TTL) return boardCache.board;
-  const html = await get(HOME);
-  const parsed = parseBoard(html);
-  const b = { ...parsed, at: new Date().toISOString() };
-  boardCache = { at: Date.now(), board: b };
-  return b;
-}
-
-async function streams(gameUrl) {
-  if (!/^https:\/\/links\.nflbite\.run\//i.test(gameUrl)) throw new Error('Not an nflbite game link.');
-  const html = await get(gameUrl);
-  const title = strip((html.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s*live Streams.*$/i, '');
-  return { title, streams: rank(parseStreams(html)) };
-}
-
-module.exports = { parseBoard, parseStreams, rank, board, streams, HOME };
+module.exports = { parseBoard, parseStreams, rank, get, strip };

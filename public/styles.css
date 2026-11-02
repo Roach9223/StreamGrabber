@@ -100,7 +100,10 @@ h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; line-
 .row .when { color: var(--faint); font: 400 12px/1 var(--mono); padding-left: 4px; white-space: nowrap; }
 .row .main { min-width: 0; display: grid; gap: 3px; }
 .row .teams { font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row .teams small { color: var(--faint); font-weight: 500; font-size: 13px; margin: 0 7px; }
+.row .teams small { color: var(--faint); font-weight: 500; font-size: 13px; margin: 0 3px; }
+.row .teams .sc { color: var(--muted); font: 400 12px/1 var(--mono); margin-left: 12px; }
+.row.done { opacity: .55; }
+.row.done .teams .sc { color: var(--faint); }
 .row .src { font: 400 12px/1.4 var(--mono); color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .src .spin { display: inline-block; vertical-align: -2px; margin-right: 6px; }
 .row .src b { color: var(--text); font-weight: 400; }
@@ -203,6 +206,7 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .box .m.quiet { color: var(--faint); }
 .box .btn { width: 100%; }
 .box .btn.icon { width: 40px; }
+#now-next { margin-top: 10px; }
 .meter { height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .meter i { display: block; width: 0; height: 100%; background: var(--go); border-radius: 2px; transition: width 600ms var(--ease); }
 .pick { display: grid; gap: 6px; }
@@ -230,6 +234,7 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
   .top .paste-wrap { width: 100%; margin-left: 0; }
   .views { overflow: visible; }
   .row .acts .ghost { display: none; }
+  .row .teams { white-space: normal; }
   .row .src { white-space: normal; }
   .dock { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
 }

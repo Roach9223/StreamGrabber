@@ -30,7 +30,7 @@ const { resolve, closeBrowser, fetchManifest, warm } = require('./resolver');
 const { findBrowser } = require('./browsers');
 const relay = require('./relay');
 const airplay = require('./airplay');
-const nflbite = require('./nflbite');
+const sports = require('./sports');
 
 const args = process.argv.slice(2);
 const NO_OPEN = args.includes('--no-open');
@@ -321,14 +321,18 @@ async function handle(req, res) {
     return json(res, 200, { command: buildCommandLine(mpv.path || 'mpv.exe', relayUrl('<session>')) });
   }
 
-  // ---- football board (nflbite)
-  if (req.method === 'GET' && p === '/api/nfl/board') {
-    try { return json(res, 200, await nflbite.board({ fresh: url.searchParams.has('fresh') })); }
-    catch (e) { return json(res, 502, { error: `Could not read the nflbite board: ${e.message}` }); }
-  }
-  if (req.method === 'GET' && p === '/api/nfl/streams') {
-    try { return json(res, 200, await nflbite.streams(url.searchParams.get('url') || '')); }
-    catch (e) { return json(res, 502, { error: `Could not read the game page: ${e.message}` }); }
+  // ---- sport boards (nflbite, nbabite, nhlbite, mlbbite) and ESPN scores
+  const sport = /^\/api\/sport\/(nfl|nba|nhl|mlb)\/(board|streams|scores)$/.exec(p);
+  if (req.method === 'GET' && sport) {
+    const [, league, what] = sport;
+    try {
+      if (what === 'board') return json(res, 200, await sports.board(league, { fresh: url.searchParams.has('fresh') }));
+      if (what === 'streams') return json(res, 200, await sports.streams(league, url.searchParams.get('url') || ''));
+      return json(res, 200, await sports.scores(league));
+    } catch (e) {
+      const what2 = what === 'board' ? `Could not read the ${sports.LEAGUES[league].site} board` : what === 'streams' ? 'Could not read the game page' : 'Could not read ESPN scores';
+      return json(res, 502, { error: `${what2}: ${e.message}` });
+    }
   }
 
   // ---- cast (AirPlay)

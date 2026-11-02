@@ -1,6 +1,6 @@
 {
   "name": "streamgrabber",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Paste a live-sport aggregator match URL, get the raw HLS stream in mpv with no ads.",
   "private": true,
   "main": "server.js",
@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node server.js",
     "resolve": "node resolve.js",
-    "test": "node tools/test-relay.js && node tools/test-airplay.js && node tools/test-nflbite.js",
+    "test": "node tools/test-relay.js && node tools/test-airplay.js && node tools/test-nflbite.js && node tools/test-sports.js",
     "icon": "node tools/make-icon.js",
     "build": "node tools/build.js"
   },

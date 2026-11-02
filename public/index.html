@@ -93,8 +93,8 @@
       </div>
     </section>
 
-    <!-- Football: today's nflbite board -->
-    <section class="view" id="view-football" hidden>
+    <!-- Football, Basketball, Hockey, Baseball: the day's board from each sport's site -->
+    <section class="view" id="view-sport" hidden>
       <div class="mode" role="group" aria-label="How to pick a stream">
         <button class="chip" id="mode-best" type="button" aria-pressed="true">Best stream</button>
         <button class="chip" id="mode-choose" type="button" aria-pressed="false">Let me choose</button>
@@ -104,14 +104,6 @@
         </div>
       </div>
       <div id="board"></div>
-    </section>
-
-    <!-- Baseball, Basketball, Hockey: no source yet -->
-    <section class="view" id="view-sport" hidden>
-      <div class="empty">
-        <h2 id="sport-empty-title">No source wired yet</h2>
-        <p>Football reads the nflbite board. This sport needs a site of its own first. Until then, paste any game link into the bar above and it plays from Home.</p>
-      </div>
     </section>
 
     <!-- History -->
@@ -159,6 +151,7 @@
       <div class="big-t" id="now-title">Nothing yet</div>
       <div class="m quiet" id="now-meta">Convert a link or pick a game.</div>
       <div class="meter" aria-hidden="true"><i id="now-meter"></i></div>
+      <button id="now-next" class="btn small ghost" type="button" title="Try the next listed stream for this game" hidden>Next stream</button>
     </div>
   </div>
   <div>

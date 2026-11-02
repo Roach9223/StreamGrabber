@@ -30,7 +30,7 @@
 
   // ---- routing
   const VIEWS = { home: 'Home', football: 'Football', baseball: 'Baseball', basketball: 'Basketball', hockey: 'Hockey', history: 'History', settings: 'Settings' };
-  const SECTION = { home: 'view-home', football: 'view-football', baseball: 'view-sport', basketball: 'view-sport', hockey: 'view-sport', history: 'view-history', settings: 'view-settings' };
+  const SECTION = { home: 'view-home', football: 'view-sport', baseball: 'view-sport', basketball: 'view-sport', hockey: 'view-sport', history: 'view-history', settings: 'view-settings' };
   let view = '';
   const go = (name) => { location.hash = '#/' + name; };
   const route = () => {
@@ -42,8 +42,7 @@
     $('view-title').textContent = VIEWS[v];
     document.querySelectorAll('.view').forEach((s) => { s.hidden = s.id !== SECTION[v]; });
     document.querySelectorAll('.nav a').forEach((a) => { if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    if (SECTION[v] === 'view-sport') $('sport-empty-title').textContent = `No ${VIEWS[v].toLowerCase()} source wired yet`;
-    if (v === 'football' && !board) loadBoard();
+    if (LEAGUE[v]) showSport(LEAGUE[v]); else L = null;
     $('views').scrollTop = 0;
   };
   window.addEventListener('hashchange', route);
@@ -142,6 +141,7 @@
 
   // ---- Home: convert
   const doConvert = () => new Promise((done) => {
+    nowPlay = null; $('now-next').hidden = true;
     const u = urlIn.value.trim();
     if (!isUrl(u)) { urlIn.classList.add('bad'); go('home'); setStatus('Paste the full match page link, starting with http.', 'err'); urlIn.focus(); return done({ ok: false, code: 'BAD_URL' }); }
     if (converting) { toast('Already converting something. Give it a few seconds.'); return done({ ok: false, code: 'BUSY' }); }
@@ -314,11 +314,15 @@
   castSel.addEventListener('change', updateCastBtn);
   m3u8In.addEventListener('input', updateCastBtn);
 
-  // ---- Football: the nflbite board
-  let board = null;
-  let boardAt = 0;
+  // ---- sport boards: Football, Basketball, Hockey and Baseball share one view
+  const LEAGUE = { football: 'nfl', basketball: 'nba', hockey: 'nhl', baseball: 'mlb' };
+  const SITE = { nfl: 'nflbite', nba: 'nbabite', nhl: 'nhlbite', mlb: 'mlbbite' };
+  const START = { nfl: 'Kickoff', nba: 'Tip-off', nhl: 'Puck drop', mlb: 'First pitch' };
+  const states = {};
+  const stateOf = (league) => states[league] || (states[league] = { league, board: null, boardAt: 0, loading: false, streams: new Map(), scores: [], groups: null, playingUrl: '' });
+  let L = null; // the league on screen
   let mode = 'best';
-  const gameStreams = new Map(); // game url -> { title, streams } | { error }
+  let nowPlay = null; // { S, g, how, index } for the Next stream button
   const boardEl = $('board');
   const rowOf = (g) => boardEl.querySelector(`.row[data-url="${CSS.escape(g.url)}"]`);
   const setMode = (m) => { mode = m; $('mode-best').setAttribute('aria-pressed', String(m === 'best')); $('mode-choose').setAttribute('aria-pressed', String(m === 'choose')); try { localStorage.setItem('mode', m); } catch {} };
@@ -333,75 +337,106 @@
     if (count !== undefined) h.appendChild(el('span', 'count', count));
     return h;
   };
-  // nflbite stamps kickoffs as "01 Nov 09:25 PM" in UTC (the 4:25 PM ET game read 09:25 PM
-  // on Nov 1, 2026). Show that in local time; any other label passes through.
-  const kickoff = (when) => {
-    const m = /^(\d{1,2}) (\w{3}) (\d{1,2}):(\d{2}) (AM|PM)$/i.exec(String(when || '').trim());
-    if (!m) return null;
-    const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-    const mon = months.indexOf(m[2].toLowerCase()); if (mon < 0) return null;
-    let h = Number(m[3]) % 12; if (/pm/i.test(m[5])) h += 12;
-    return new Date(Date.UTC(new Date().getUTCFullYear(), mon, Number(m[1]), h, Number(m[4])));
+
+  // ESPN knows the game by full team names; the sites print the same names, so
+  // match on those first and fall back to nicknames ("Clippers").
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const nick = (name) => String(name || '').split(' ').pop();
+  const scoreOf = (S, g) => {
+    if (!g.home) return null;
+    const a = norm(g.away), h = norm(g.home), an = norm(nick(g.away)), hn = norm(nick(g.home));
+    const pair = (x, y, p, q) => (x === p && y === q) || (x === q && y === p);
+    return S.scores.find((e) => pair(norm(e.away), norm(e.home), a, h))
+      || S.scores.find((e) => pair(norm(e.awayNick), norm(e.homeNick), an, hn))
+      || null;
   };
-  // The badge is unreliable, so a game that kicked off in the last 4 hours counts as live (overtime games run close to that).
+  const scoreLine = (e) => `${e.awayAbbr} ${e.awayScore} · ${e.homeAbbr} ${e.homeScore}`;
   const GAME_MS = 4 * 60 * 60 * 1000;
-  const inProgress = (g) => { const d = kickoff(g.when); return !!d && d <= Date.now() && Date.now() - d < GAME_MS; };
-  const whenLabel = (when) => {
-    const d = kickoff(when);
-    if (!d) return when || 'Later';
-    const sameDay = d.toDateString() === new Date().toDateString();
-    const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    return sameDay ? `Kickoff ${time}` : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+  // ESPN decides live, upcoming or final when it knows the game. Otherwise the
+  // site's own badge, then a window of four hours after the start time.
+  const statusOf = (S, g, badgeLive) => {
+    const e = scoreOf(S, g);
+    if (e) return e.state === 'in' ? 'live' : e.state === 'post' ? 'final' : 'upcoming';
+    if (badgeLive) return 'live';
+    const t = g.kickoff ? Date.parse(g.kickoff) : NaN;
+    return t && t <= Date.now() && Date.now() - t < GAME_MS ? 'live' : 'upcoming';
   };
-  // "Kansas City Chiefs" reads as "Chiefs" in the row; the full name sits in the title.
-  const nick = (name) => name.split(' ').pop();
-  const teamsCell = (g) => {
+  const startOf = (S, g) => { const e = scoreOf(S, g); return Date.parse((e && e.date) || g.kickoff || '') || Infinity; };
+  const whenLabel = (S, g) => {
+    const t = startOf(S, g);
+    if (t === Infinity) return g.when || 'Later';
+    const d = new Date(t);
+    const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return d.toDateString() === new Date().toDateString() ? `${START[S.league]} ${time}` : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+  };
+  // The sites do not agree on which team they print first; ESPN's order wins when it has the game.
+  // ESPN also knows the nickname ("Red Wings", not "Wings"); without a match, the last word.
+  const teamsOf = (S, g) => { const e = scoreOf(S, g); return e ? { away: e.away, home: e.home, awayNick: e.awayNick || nick(e.away), homeNick: e.homeNick || nick(e.home), sep: 'at' } : { away: g.away, home: g.home, awayNick: nick(g.away), homeNick: nick(g.home), sep: S.league === 'nba' || S.league === 'mlb' ? 'vs' : 'at' }; };
+  const titleOf = (S, g) => { if (!g.home) return g.title; const t = teamsOf(S, g); return `${t.away} ${t.sep} ${t.home}`; };
+  const teamsCell = (S, g, status) => {
     const t = el('div', 'teams');
-    if (g.home) { t.append(document.createTextNode(nick(g.away)), el('small', '', 'at'), document.createTextNode(nick(g.home))); }
-    else t.textContent = g.title;
-    t.title = g.title;
+    if (g.home) {
+      const x = teamsOf(S, g);
+      t.append(document.createTextNode(x.awayNick + ' '), el('small', '', x.sep), document.createTextNode(' ' + x.homeNick));
+      const e = scoreOf(S, g);
+      if (e && status !== 'upcoming') t.appendChild(el('span', 'sc', `${e.detail} · ${scoreLine(e)}`));
+    } else t.textContent = g.title;
+    t.title = titleOf(S, g);
     return t;
   };
-  const gameRow = (g, i, { live = true } = {}) => {
+  const gameRow = (S, g, i, status) => {
     const row = el('div', 'row'); row.dataset.url = g.url; row.style.setProperty('--i', i);
-    if (live) { const l = el('div', 'live'); l.append(el('i'), document.createTextNode('LIVE')); row.appendChild(l); }
-    else row.appendChild(el('div', 'when', ''));
+    if (status === 'live') { const l = el('div', 'live'); l.append(el('i'), document.createTextNode('LIVE')); row.appendChild(l); }
+    else row.appendChild(el('div', 'when', status === 'final' ? 'FINAL' : ''));
     const main = el('div', 'main'); const src = el('div', 'src'); const acts = el('div', 'acts');
-    main.append(teamsCell(g), src);
-    // nflbite drops its "Live Now" badge during some games (seen Nov 1, 2026, with
-    // a stream still verifying live), so every row gets the actions. Rows the
-    // board calls live load their stream list up front; the rest load on demand.
-    if (live) src.appendChild(el('span', 'skel'));
-    else { src.textContent = `${whenLabel(g.when)} · press Watch to look for streams`; src.classList.add('quiet'); }
-    const watch = el('button', 'btn small go', 'Watch'); watch.type = 'button'; watch.addEventListener('click', () => playGame(g, 'mpv'));
-    const cast = el('button', 'btn small', 'Cast'); cast.type = 'button'; cast.addEventListener('click', () => playGame(g, 'cast'));
-    const more = el('button', 'btn small ghost', 'More'); more.type = 'button'; more.setAttribute('aria-label', `More streams for ${g.title}`); more.addEventListener('click', () => showPick(g));
-    acts.append(watch, cast, more);
+    main.append(teamsCell(S, g, status), src);
     row.append(main, acts);
+    if (g.url === S.playingUrl) row.classList.add('playing');
+    if (status === 'final') { row.classList.add('done'); src.textContent = 'Game over'; src.classList.add('quiet'); return row; }
+    // Every row gets the actions. Live rows show their best stream once the
+    // list loads; the rest fetch it when a button is pressed.
+    if (status === 'live') src.appendChild(el('span', 'skel'));
+    else { src.textContent = `${whenLabel(S, g)} · press Watch to look for streams`; src.classList.add('quiet'); }
+    const watch = el('button', 'btn small go', 'Watch'); watch.type = 'button'; watch.addEventListener('click', () => playGame(S, g, 'mpv'));
+    const cast = el('button', 'btn small', 'Cast'); cast.type = 'button'; cast.addEventListener('click', () => playGame(S, g, 'cast'));
+    const more = el('button', 'btn small ghost', 'More'); more.type = 'button'; more.setAttribute('aria-label', `More streams for ${titleOf(S, g)}`); more.addEventListener('click', () => showPick(S, g));
+    acts.append(watch, cast, more);
     return row;
   };
-  const renderBoard = () => {
+  const renderBoard = (S) => {
+    if (S !== L) return;
     boardEl.innerHTML = '';
-    if (!board) return;
+    const b = S.board; if (!b) return;
+    const groups = { live: [], upcoming: [], final: [] };
+    for (const g of b.live) groups[statusOf(S, g, true)].push(g);
+    for (const g of b.upcoming) groups[statusOf(S, g, false)].push(g);
+    groups.upcoming.sort((x, y) => startOf(S, x) - startOf(S, y));
+    // Channels (RedZone, NFL Network) whenever any game is live; their own badge is no steadier than the games'.
+    groups.channels = groups.live.length ? b.channels : [];
+    S.groups = groups;
     let i = 0;
-    const liveChannels = board.channels.filter((c) => c.live);
-    const total = board.live.length + liveChannels.length;
-    if (board.live.length) {
-      boardEl.appendChild(sectionHead('Live', `${board.live.length} game${board.live.length === 1 ? '' : 's'}`, true));
-      const rows = el('div', 'rows'); for (const g of board.live) rows.appendChild(gameRow(g, i++)); boardEl.appendChild(rows);
+    if (groups.live.length) {
+      boardEl.appendChild(sectionHead('Live', `${groups.live.length} game${groups.live.length === 1 ? '' : 's'}`, true));
+      const rows = el('div', 'rows'); for (const g of groups.live) rows.appendChild(gameRow(S, g, i++, 'live')); boardEl.appendChild(rows);
     }
-    if (liveChannels.length) {
+    if (groups.channels.length) {
       boardEl.appendChild(sectionHead('Channels', undefined, false));
-      const rows = el('div', 'rows'); for (const c of liveChannels) rows.appendChild(gameRow(c, i++)); boardEl.appendChild(rows);
+      const rows = el('div', 'rows'); for (const c of groups.channels) rows.appendChild(gameRow(S, c, i++, 'live')); boardEl.appendChild(rows);
     }
-    if (board.upcoming.length) {
-      boardEl.appendChild(sectionHead('Coming up', `${board.upcoming.length}`, false));
-      const rows = el('div', 'rows'); for (const g of board.upcoming) rows.appendChild(gameRow(g, i++, { live: false })); boardEl.appendChild(rows);
+    if (groups.upcoming.length) {
+      boardEl.appendChild(sectionHead('Coming up', `${groups.upcoming.length}`, false));
+      const rows = el('div', 'rows'); for (const g of groups.upcoming) rows.appendChild(gameRow(S, g, i++, 'upcoming')); boardEl.appendChild(rows);
     }
-    if (!total && !board.upcoming.length) {
-      const e = el('div', 'empty'); e.append(el('h2', '', 'Nothing on the board'), el('p', '', 'nflbite lists no games right now. Game pages usually open about an hour before kickoff.')); boardEl.appendChild(e);
+    if (groups.final.length) {
+      boardEl.appendChild(sectionHead('Final', `${groups.final.length}`, false));
+      const rows = el('div', 'rows'); for (const g of groups.final) rows.appendChild(gameRow(S, g, i++, 'final')); boardEl.appendChild(rows);
     }
-    for (const g of [...board.live, ...liveChannels]) renderRowStreams(g);
+    if (!groups.live.length && !groups.upcoming.length && !groups.final.length) {
+      const e = el('div', 'empty');
+      e.append(el('h2', '', 'Nothing on the board'), el('p', '', b.note || `${b.site} lists no games right now. Game pages usually open about an hour before the start.`));
+      boardEl.appendChild(e);
+    }
+    for (const g of [...groups.live, ...groups.channels]) renderRowStreams(S, g);
   };
   const rowSrc = (g, text, kind = '', busy = false) => {
     const row = rowOf(g); if (!row) return;
@@ -412,80 +447,110 @@
     src.appendChild(document.createTextNode(text));
     src.title = text;
   };
-  const renderRowStreams = (g) => {
+  const renderRowStreams = (S, g) => {
+    if (S !== L) return;
     const row = rowOf(g); if (!row) return;
-    const info = gameStreams.get(g.url);
+    const info = S.streams.get(g.url);
     if (!info) { rowSrc(g, ''); row.querySelector('.src').appendChild(el('span', 'skel')); return; }
     if (info.error) { rowSrc(g, info.error, 'err'); return; }
     const best = info.streams[0];
-    if (!best) { rowSrc(g, 'no streams listed yet, usually up about an hour before kickoff', 'quiet'); return; }
+    if (!best) { rowSrc(g, 'no streams listed yet, usually up about an hour before the start', 'quiet'); return; }
     const src = row.querySelector('.src'); src.className = 'src'; src.innerHTML = '';
-    src.append(el('b', '', best.name), document.createTextNode(` · ${best.thanks} thanks · `), el('span', 'q', [best.quality, best.reputation].filter(Boolean).join(' · ')));
+    src.append(el('b', '', best.name));
+    if (best.thanks) src.appendChild(document.createTextNode(` · ${best.thanks} thanks`));
+    const q = [best.quality, best.reputation].filter(Boolean).join(' · ');
+    if (q) { src.appendChild(document.createTextNode(' · ')); src.appendChild(el('span', 'q', q)); }
     if (info.streams.length > 1) src.appendChild(document.createTextNode(` · ${info.streams.length - 1} more`));
-    src.title = `${best.name}, ${best.thanks} thanks, ${info.streams.length} streams listed`;
+    src.title = `${best.name}, ${info.streams.length} streams listed`;
   };
-  const loadStreams = async (g) => {
-    try { gameStreams.set(g.url, await api('/api/nfl/streams?url=' + encodeURIComponent(g.url))); }
-    catch (e) { gameStreams.set(g.url, { error: e.message }); }
-    renderRowStreams(g);
+  const loadStreams = async (S, g) => {
+    try { S.streams.set(g.url, await api(`/api/sport/${S.league}/streams?url=` + encodeURIComponent(g.url))); }
+    catch (e) { S.streams.set(g.url, { error: e.message }); }
+    renderRowStreams(S, g);
   };
-  const loadBoard = async (fresh = false) => {
+  const loadScores = async (S) => {
+    try { S.scores = (await api(`/api/sport/${S.league}/scores`)).games || []; } catch {}
+  };
+  const showUpdated = (S) => { if (S === L) $('board-updated').textContent = S.boardAt ? `updated ${ago(new Date(S.boardAt).toISOString())}` : ''; };
+  // quiet: an auto refresh, which keeps the stream lists and never shows an error.
+  const loadBoard = async (S, fresh = false, quiet = false) => {
+    if (S.loading) return;
+    S.loading = true;
     const btn = $('board-refresh');
-    btn.disabled = true; $('board-updated').textContent = 'reading nflbite';
-    if (!board) {
+    if (S === L) { btn.disabled = true; $('board-updated').textContent = `reading ${SITE[S.league]}`; }
+    if (!S.board && S === L) {
       boardEl.innerHTML = '';
       const rows = el('div', 'rows'); rows.style.marginTop = '22px';
       for (let i = 0; i < 3; i++) { const r = el('div', 'row'); r.style.setProperty('--i', i); const m = el('div', 'main'); m.append(el('div', 'teams').appendChild(el('span', 'skel')).parentNode, el('div', 'src').appendChild(el('span', 'skel')).parentNode); r.append(el('div', 'when', ''), m, el('div', 'acts')); rows.appendChild(r); }
       boardEl.appendChild(rows);
     }
     try {
-      board = await api('/api/nfl/board' + (fresh ? '?fresh=1' : ''));
-      board.live.push(...board.upcoming.filter(inProgress));
-      board.upcoming = board.upcoming.filter((g) => !inProgress(g));
-      boardAt = Date.now();
-      gameStreams.clear();
-      renderBoard();
-      $('board-updated').textContent = 'updated just now';
-      await Promise.all([...board.live, ...board.channels.filter((c) => c.live)].map(loadStreams));
+      const [b] = await Promise.all([api(`/api/sport/${S.league}/board` + (fresh ? '?fresh=1' : '')), loadScores(S)]);
+      S.board = b; S.boardAt = Date.now();
+      if (!quiet) S.streams.clear();
+      else { const keep = new Set([...b.live, ...b.channels, ...b.upcoming].map((g) => g.url)); for (const u of [...S.streams.keys()]) if (!keep.has(u)) S.streams.delete(u); }
+      renderBoard(S);
+      showUpdated(S);
+      const want = [...S.groups.live, ...S.groups.channels].filter((g) => !S.streams.has(g.url));
+      await Promise.all(want.map((g) => loadStreams(S, g)));
     } catch (e) {
-      board = null;
+      if (quiet) { showUpdated(S); return; }
+      S.board = null;
+      if (S !== L) return;
       boardEl.innerHTML = '';
       const em = el('div', 'empty');
-      em.append(el('h2', '', 'Could not reach nflbite'), el('p', '', e.message));
-      const retry = el('button', 'btn small', 'Retry'); retry.type = 'button'; retry.addEventListener('click', () => loadBoard(true));
+      em.append(el('h2', '', `Could not reach ${SITE[S.league]}`), el('p', '', e.message));
+      const retry = el('button', 'btn small', 'Retry'); retry.type = 'button'; retry.addEventListener('click', () => loadBoard(S, true));
       em.appendChild(retry); boardEl.appendChild(em);
       $('board-updated').textContent = '';
-    } finally { btn.disabled = false; }
+    } finally { S.loading = false; if (S === L) btn.disabled = false; }
   };
-  setInterval(() => { if (boardAt) $('board-updated').textContent = `updated ${ago(new Date(boardAt).toISOString())}`; }, 30000);
-  $('board-refresh').addEventListener('click', () => loadBoard(true));
+  setInterval(() => { if (L) showUpdated(L); }, 30000);
+  $('board-refresh').addEventListener('click', () => { if (L) loadBoard(L, true); });
+  // Auto refresh while a sport tab is on screen: scores every minute, the board
+  // every third minute. Skipped while a stream is being resolved so the busy
+  // row keeps its text.
+  let ticks = 0;
+  setInterval(async () => {
+    if (!L || document.visibilityState !== 'visible' || converting) return;
+    const S = L; ticks++;
+    if (ticks % 3 === 0 || !S.board) { await loadBoard(S, true, true); return; }
+    await loadScores(S);
+    if (S === L && S.board) renderBoard(S);
+  }, 60000);
+  const showSport = (league) => {
+    L = stateOf(league);
+    renderBoard(L);
+    showUpdated(L);
+    if (!L.board) loadBoard(L);
+  };
 
   // Rows the board did not call live have no list yet; fetch it the first time it is needed.
-  const ensureStreams = async (g) => {
-    if (gameStreams.has(g.url)) return gameStreams.get(g.url);
+  const ensureStreams = async (S, g) => {
+    if (S.streams.has(g.url)) return S.streams.get(g.url);
     rowSrc(g, 'Reading the stream list', '', true);
-    await loadStreams(g);
-    return gameStreams.get(g.url);
+    await loadStreams(S, g);
+    return S.streams.get(g.url);
   };
 
-  // The dock's stream list for one game.
+  // ---- the dock's stream list for one game
   let picked = null;
-  const showPick = async (g) => {
+  const showPick = async (S, g) => {
     picked = g;
-    $('pick-empty').hidden = true; $('pick-title').hidden = false; $('pick-title').textContent = g.title;
+    $('pick-empty').hidden = true; $('pick-title').hidden = false; $('pick-title').textContent = titleOf(S, g);
     const list = $('pick'); list.innerHTML = '';
-    if (!gameStreams.has(g.url)) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'Reading the stream list.'; await ensureStreams(g); if (picked !== g) return; $('pick-empty').hidden = true; }
-    const info = gameStreams.get(g.url);
+    if (!S.streams.has(g.url)) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'Reading the stream list.'; await ensureStreams(S, g); if (picked !== g) return; $('pick-empty').hidden = true; }
+    const info = S.streams.get(g.url);
     if (!info) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'Still reading the stream list.'; return; }
     if (info.error) { $('pick-empty').hidden = false; $('pick-empty').textContent = info.error; return; }
     if (!info.streams.length) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'No streams listed for this game yet.'; return; }
     info.streams.slice(0, 3).forEach((s, i) => {
       const item = el('div', 's'); item.dataset.url = s.url;
-      const nm = el('div', 'nm'); nm.append(el('b', '', s.name), el('span', '', [s.quality, `${s.thanks} thanks`].filter(Boolean).join(' · ')));
-      nm.title = `${s.name} · ${[s.quality, s.reputation, s.language].filter(Boolean).join(' · ')} · ${s.ads} ad${s.ads === 1 ? '' : 's'} · ${s.thanks} thanks`;
+      const nm = el('div', 'nm'); nm.append(el('b', '', s.name), el('span', '', [s.quality, s.thanks ? `${s.thanks} thanks` : s.channel].filter(Boolean).join(' · ')));
+      nm.title = `${s.name} · ${[s.quality, s.reputation, s.language, s.channel].filter(Boolean).join(' · ')}${s.thanks ? ` · ${s.thanks} thanks` : ''}`;
       const acts = el('div', 'acts');
-      const w = el('button', 'btn go', 'Watch'); w.type = 'button'; w.addEventListener('click', () => playOne(g, s, 'mpv'));
-      const c = el('button', 'btn', 'Cast'); c.type = 'button'; c.addEventListener('click', () => playOne(g, s, 'cast'));
+      const w = el('button', 'btn go', 'Watch'); w.type = 'button'; w.addEventListener('click', () => playOne(S, g, s, 'mpv'));
+      const c = el('button', 'btn', 'Cast'); c.type = 'button'; c.addEventListener('click', () => playOne(S, g, s, 'cast'));
       acts.append(w, c);
       item.append(el('span', 'n', String(i + 1)), nm, acts);
       list.appendChild(item);
@@ -499,21 +564,43 @@
     span.style.color = state === 'failed' ? 'var(--live)' : state === 'ok' ? 'var(--go)' : '';
   };
   const setRowBusy = (g, busy) => { const row = rowOf(g); if (!row) return; row.classList.toggle('busy', busy); row.querySelectorAll('.acts .btn').forEach((b) => { b.disabled = busy; }); };
-  const playResolved = async (g, r, how) => {
-    fillResult({ ...r, title: g.title });
+  // Next stream: the one after the stream now playing, resolved the same way.
+  const renderNext = () => {
+    const info = nowPlay && nowPlay.S.streams.get(nowPlay.g.url);
+    const next = info && info.streams && info.streams[nowPlay.index + 1];
+    $('now-next').hidden = !next;
+    if (next) $('now-next').textContent = `Next stream: ${next.name}`;
+  };
+  $('now-next').addEventListener('click', () => {
+    if (!nowPlay) return;
+    const { S, g, how, index } = nowPlay;
+    const info = S.streams.get(g.url);
+    const s = info && info.streams[index + 1];
+    if (!s) { renderNext(); return; }
+    playOne(S, g, s, how);
+  });
+  const playResolved = async (S, g, s, r, how) => {
+    fillResult({ ...r, title: titleOf(S, g) });
     const ok = how === 'cast' ? await doCast() : await doStream();
-    if (ok) { boardEl.querySelectorAll('.row.playing').forEach((x) => x.classList.remove('playing')); const row = rowOf(g); if (row) row.classList.add('playing'); }
+    if (ok) {
+      S.playingUrl = g.url;
+      boardEl.querySelectorAll('.row.playing').forEach((x) => x.classList.remove('playing'));
+      const row = rowOf(g); if (row) row.classList.add('playing');
+      const info = S.streams.get(g.url);
+      nowPlay = { S, g, how, index: info && info.streams ? info.streams.indexOf(s) : -1 };
+      renderNext();
+    }
     return ok;
   };
   // Best stream: try the top three in order until one verifies.
-  const playGame = async (g, how) => {
+  const playGame = async (S, g, how) => {
     if (converting) { toast('Already converting something. Give it a few seconds.'); return; }
-    const info = await ensureStreams(g);
-    if (!info || info.error || !info.streams.length) { showPick(g); toast(info && info.error ? info.error : 'No streams listed for this game yet'); return; }
-    if (mode === 'choose') { showPick(g); return; }
+    const info = await ensureStreams(S, g);
+    if (!info || info.error || !info.streams.length) { showPick(S, g); toast(info && info.error ? info.error : 'No streams listed for this game yet'); return; }
+    if (mode === 'choose') { showPick(S, g); return; }
     if (converting) { toast('Already converting something. Give it a few seconds.'); return; }
     if (how === 'cast' && !pickedDevice()) { castNote('Pick a TV first.', 'err'); return; }
-    showPick(g);
+    showPick(S, g);
     converting = true; setRowBusy(g, true);
     const tries = info.streams.slice(0, 3);
     let fallback = null;
@@ -525,7 +612,7 @@
           markPick(s, 'ok', 'verified');
           rowSrc(g, `${s.name} · ${how === 'cast' ? 'casting' : 'playing in mpv'}`, 'ok');
           converting = false;
-          const ok = await playResolved(g, res.r, how);
+          const ok = await playResolved(S, g, s, res.r, how);
           if (!ok) rowSrc(g, `${s.name} resolved, but playback did not start`, 'err');
           return;
         }
@@ -536,14 +623,14 @@
       if (fallback) {
         rowSrc(g, `${fallback.s.name} did not verify, playing it anyway`, 'warn');
         toast('No stream verified; trying the best unverified one');
-        await playResolved(g, fallback.r, how);
+        await playResolved(S, g, fallback.s, fallback.r, how);
         return;
       }
       rowSrc(g, 'None of the top three streams worked. Press More to try another by hand.', 'err');
     } finally { converting = false; setRowBusy(g, false); }
   };
   // One chosen stream: resolve it and play whatever comes back.
-  const playOne = async (g, s, how) => {
+  const playOne = async (S, g, s, how) => {
     if (converting) { toast('Already converting something. Give it a few seconds.'); return; }
     if (how === 'cast' && !pickedDevice()) { castNote('Pick a TV first.', 'err'); return; }
     converting = true; setRowBusy(g, true);
@@ -554,7 +641,7 @@
       if (!res.ok || !res.r.m3u8) { markPick(s, 'failed', res.ok ? 'no stream found' : short(res.message)); rowSrc(g, `${s.name}: ${res.ok ? 'no stream found' : res.message}`, 'err'); return; }
       markPick(s, 'ok', res.r.verified ? 'verified' : 'unverified, trying anyway');
       rowSrc(g, `${s.name} · ${how === 'cast' ? 'casting' : 'playing in mpv'}`, res.r.verified ? 'ok' : 'warn');
-      await playResolved(g, res.r, how);
+      await playResolved(S, g, s, res.r, how);
     } finally { converting = false; setRowBusy(g, false); }
   };
 
