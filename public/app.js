@@ -333,6 +333,19 @@
     if (count !== undefined) h.appendChild(el('span', 'count', count));
     return h;
   };
+  // nflbite stamps kickoffs as "01 Nov 09:25 PM" in UTC (the 4:25 PM ET game read 09:25 PM
+  // on Nov 1, 2026). Show that in local time; any other label passes through.
+  const whenLabel = (when) => {
+    const m = /^(\d{1,2}) (\w{3}) (\d{1,2}):(\d{2}) (AM|PM)$/i.exec(String(when || '').trim());
+    if (!m) return when || 'Later';
+    const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const mon = months.indexOf(m[2].toLowerCase()); if (mon < 0) return when;
+    let h = Number(m[3]) % 12; if (/pm/i.test(m[5])) h += 12;
+    const d = new Date(Date.UTC(new Date().getUTCFullYear(), mon, Number(m[1]), h, Number(m[4])));
+    const sameDay = d.toDateString() === new Date().toDateString();
+    const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return sameDay ? `Kickoff ${time}` : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+  };
   // "Kansas City Chiefs" reads as "Chiefs" in the row; the full name sits in the title.
   const nick = (name) => name.split(' ').pop();
   const teamsCell = (g) => {
@@ -348,13 +361,15 @@
     else row.appendChild(el('div', 'when', ''));
     const main = el('div', 'main'); const src = el('div', 'src'); const acts = el('div', 'acts');
     main.append(teamsCell(g), src);
-    if (live) {
-      src.appendChild(el('span', 'skel'));
-      const watch = el('button', 'btn small go', 'Watch'); watch.type = 'button'; watch.addEventListener('click', () => playGame(g, 'mpv'));
-      const cast = el('button', 'btn small', 'Cast'); cast.type = 'button'; cast.addEventListener('click', () => playGame(g, 'cast'));
-      const more = el('button', 'btn small ghost', 'More'); more.type = 'button'; more.setAttribute('aria-label', `More streams for ${g.title}`); more.addEventListener('click', () => showPick(g));
-      acts.append(watch, cast, more);
-    } else { src.textContent = `${g.when || 'Later'} · streams open about an hour before kickoff`; src.classList.add('quiet'); }
+    // nflbite drops its "Live Now" badge during some games (seen Nov 1, 2026, with
+    // a stream still verifying live), so every row gets the actions. Rows the
+    // board calls live load their stream list up front; the rest load on demand.
+    if (live) src.appendChild(el('span', 'skel'));
+    else { src.textContent = `${whenLabel(g.when)} · press Watch to look for streams`; src.classList.add('quiet'); }
+    const watch = el('button', 'btn small go', 'Watch'); watch.type = 'button'; watch.addEventListener('click', () => playGame(g, 'mpv'));
+    const cast = el('button', 'btn small', 'Cast'); cast.type = 'button'; cast.addEventListener('click', () => playGame(g, 'cast'));
+    const more = el('button', 'btn small ghost', 'More'); more.type = 'button'; more.setAttribute('aria-label', `More streams for ${g.title}`); more.addEventListener('click', () => showPick(g));
+    acts.append(watch, cast, more);
     row.append(main, acts);
     return row;
   };
@@ -373,7 +388,7 @@
       const rows = el('div', 'rows'); for (const c of liveChannels) rows.appendChild(gameRow(c, i++)); boardEl.appendChild(rows);
     }
     if (board.upcoming.length) {
-      boardEl.appendChild(sectionHead('Coming up', `${board.upcoming.length}`, false));
+      boardEl.appendChild(sectionHead(board.live.length ? 'Coming up' : 'On the board', `${board.upcoming.length}`, false));
       const rows = el('div', 'rows'); for (const g of board.upcoming) rows.appendChild(gameRow(g, i++, { live: false })); boardEl.appendChild(rows);
     }
     if (!total && !board.upcoming.length) {
@@ -396,7 +411,7 @@
     if (!info) { rowSrc(g, ''); row.querySelector('.src').appendChild(el('span', 'skel')); return; }
     if (info.error) { rowSrc(g, info.error, 'err'); return; }
     const best = info.streams[0];
-    if (!best) { rowSrc(g, 'no streams listed yet', 'quiet'); return; }
+    if (!best) { rowSrc(g, 'no streams listed yet, usually up about an hour before kickoff', 'quiet'); return; }
     const src = row.querySelector('.src'); src.className = 'src'; src.innerHTML = '';
     src.append(el('b', '', best.name), document.createTextNode(` · ${best.thanks} thanks · `), el('span', 'q', [best.quality, best.reputation].filter(Boolean).join(' · ')));
     if (info.streams.length > 1) src.appendChild(document.createTextNode(` · ${info.streams.length - 1} more`));
@@ -436,13 +451,22 @@
   setInterval(() => { if (boardAt) $('board-updated').textContent = `updated ${ago(new Date(boardAt).toISOString())}`; }, 30000);
   $('board-refresh').addEventListener('click', () => loadBoard(true));
 
+  // Rows the board did not call live have no list yet; fetch it the first time it is needed.
+  const ensureStreams = async (g) => {
+    if (gameStreams.has(g.url)) return gameStreams.get(g.url);
+    rowSrc(g, 'Reading the stream list', '', true);
+    await loadStreams(g);
+    return gameStreams.get(g.url);
+  };
+
   // The dock's stream list for one game.
   let picked = null;
-  const showPick = (g) => {
+  const showPick = async (g) => {
     picked = g;
-    const info = gameStreams.get(g.url);
     $('pick-empty').hidden = true; $('pick-title').hidden = false; $('pick-title').textContent = g.title;
     const list = $('pick'); list.innerHTML = '';
+    if (!gameStreams.has(g.url)) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'Reading the stream list.'; await ensureStreams(g); if (picked !== g) return; $('pick-empty').hidden = true; }
+    const info = gameStreams.get(g.url);
     if (!info) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'Still reading the stream list.'; return; }
     if (info.error) { $('pick-empty').hidden = false; $('pick-empty').textContent = info.error; return; }
     if (!info.streams.length) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'No streams listed for this game yet.'; return; }
@@ -474,8 +498,9 @@
   };
   // Best stream: try the top three in order until one verifies.
   const playGame = async (g, how) => {
-    const info = gameStreams.get(g.url);
-    if (!info || info.error || !info.streams.length) { showPick(g); toast(info && info.error ? info.error : 'No stream list for this game yet'); return; }
+    if (converting) { toast('Already converting something. Give it a few seconds.'); return; }
+    const info = await ensureStreams(g);
+    if (!info || info.error || !info.streams.length) { showPick(g); toast(info && info.error ? info.error : 'No streams listed for this game yet'); return; }
     if (mode === 'choose') { showPick(g); return; }
     if (converting) { toast('Already converting something. Give it a few seconds.'); return; }
     if (how === 'cast' && !pickedDevice()) { castNote('Pick a TV first.', 'err'); return; }
