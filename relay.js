@@ -53,6 +53,10 @@ function allow(s, url) {
 
 // Rewrite a playlist so every URI points back at /relay/<id>/m/<url> (another
 // playlist) or /relay/<id>/s/<url> (a segment, key or init section).
+// EXT-X-INDEPENDENT-SEGMENTS is dropped: some hosts set it on segments whose
+// keyframe sits a second in, and an Apple TV that trusts it starts the video
+// decoder on frames with no reference, so the picture freezes while the audio
+// plays on. Without the tag the player looks for the keyframe itself.
 function rewritePlaylist(text, baseUrl, id, s) {
   const prefix = `/relay/${id}/`;
   const abs = (u) => { try { return new URL(u, baseUrl).href; } catch { return null; } };
@@ -62,6 +66,7 @@ function rewritePlaylist(text, baseUrl, id, s) {
     const t = line.trim();
     if (!t) return line;
     if (t.startsWith('#')) {
+      if (/^#EXT-X-INDEPENDENT-SEGMENTS/i.test(t)) return null;
       if (/^#EXT-X-STREAM-INF/i.test(t)) variantNext = true;
       const kind = /^#EXT-X-(MEDIA|I-FRAME-STREAM-INF)/i.test(t) ? 'm' : 's';
       return t.replace(/URI="([^"]+)"/gi, (_, u) => `URI="${route(u, kind)}"`);
@@ -69,7 +74,7 @@ function rewritePlaylist(text, baseUrl, id, s) {
     const kind = variantNext || /\.m3u8(\?|$)/i.test(t) ? 'm' : 's';
     variantNext = false;
     return route(t, kind);
-  }).join('\n');
+  }).filter((line) => line !== null).join('\n');
 }
 
 // Cut anything before the first MPEG-TS sync pattern (0x47 every 188 bytes)

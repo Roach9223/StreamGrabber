@@ -58,6 +58,8 @@ h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; line-
 .brand .mark { width: 26px; height: 26px; border-radius: var(--r-badge); background: var(--go); display: grid; place-items: center; flex: none; }
 .brand .mark svg { width: 12px; height: 12px; margin-left: 2px; }
 .brand .name span { color: var(--go); }
+.brand .text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand .ver { font-size: 10.5px; font-weight: 600; opacity: .55; letter-spacing: .02em; }
 .nav { display: grid; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--r-ctl); color: var(--muted); text-decoration: none; transition: background var(--dur), color var(--dur); }
 .nav a:hover { background: rgba(233,237,242,.05); color: var(--text); }

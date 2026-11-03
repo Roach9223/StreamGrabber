@@ -114,6 +114,7 @@
   };
   const loadState = async ({ fill = false } = {}) => {
     const s = await api('/api/state');
+    $('ver').textContent = s.version ? 'v' + s.version : '';
     mpv = s.mpv; renderMpv(); renderRecent(s.history);
     $('config-path').textContent = s.configPath || '';
     if (!fill) return;

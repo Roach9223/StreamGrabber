@@ -169,7 +169,7 @@ function serveStatic(req, res, urlPath) {
 
 function state() {
   const cfg = loadConfig();
-  return { mpv: findMpv(cfg), last: cfg.last || null, history: cfg.history || [], configPath: CONFIG_PATH, playing: relay.active() };
+  return { version: require('./package.json').version, mpv: findMpv(cfg), last: cfg.last || null, history: cfg.history || [], configPath: CONFIG_PATH, playing: relay.active() };
 }
 
 function remember(cfg, entry) {
