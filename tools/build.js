@@ -36,7 +36,11 @@ const findBase = () => (fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).find(
     console.log('no icon.ico yet, rendering one');
     execFileSync(process.execPath, [path.join(__dirname, 'make-icon.js')], { stdio: 'inherit' });
   }
-  fs.rmSync(path.join(ROOT, 'dist'), { recursive: true, force: true });
+  // Clear dist. The folder itself cannot go while a running StreamGrabber.exe
+  // has it as its working directory, so then clear what is inside instead.
+  const dist = path.join(ROOT, 'dist');
+  try { fs.rmSync(dist, { recursive: true, force: true }); }
+  catch { for (const f of fs.readdirSync(dist)) fs.rmSync(path.join(dist, f), { recursive: true, force: true }); }
 
   // First run: let pkg download the base binary into its cache.
   let base = findBase();
