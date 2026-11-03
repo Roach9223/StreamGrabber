@@ -579,18 +579,22 @@ async function play({ host, port, creds, url, log = () => {} }) {
   }
 
   // Watch playback until it ends: state pushes from the TV, plus a
-  // playbackInfo request every 2 s for rate and position.
+  // playbackInfo request every 2 s for rate and position. A TV that has
+  // sat idle for a while sometimes loads the stream and then holds it at
+  // rate 0, spinner on screen, until it is told to play again; so until
+  // the first frame plays, ready-but-paused gets another play command.
   const handle = { status: {}, stop: null, done: null };
   handle.done = new Promise((resolve) => {
     let started = false;
     let quiet = 0;
+    let nudges = 0;
     let msgId = 0;
     let busy = false;
     const finish = (why) => { clearInterval(poll); conn.onClose = null; stopAll(); resolve(why); };
     conn.onClose = () => finish('the TV closed the connection');
     const poll = setInterval(async () => {
       if (events.error) return finish(events.error);
-      if (events.name === 'playing' || events.name === 'paused') started = true;
+      if (events.name === 'playing') started = true;
       if (events.name === 'stopped') return finish(started ? 'playback ended' : 'the TV stopped before playing');
       if (!started && ++quiet > 30) return finish('the TV never started playing');
       if (busy) return;
@@ -605,6 +609,12 @@ async function play({ host, port, creds, url, log = () => {} }) {
       busy = false;
       if (!info) return;
       if (info.error) return finish(describe(info.error));
+      if (info.rate > 0 || info.playbackState === 'playing') started = true;
+      else if (!started && info.readyToPlay) {
+        if (++nudges > 5) return finish('the TV loaded the stream but would not play it');
+        log('the TV loaded the stream but sits paused, sending play again');
+        command({ type: 'setRate', rate: new Real(1) }, 'play again').catch(() => {});
+      }
       const secs = (t) => (t && t.timescale > 0 && (t.flags & 1) ? t.value / t.timescale : undefined);
       handle.status = { rate: info.rate, position: secs(info.position), duration: secs(info.duration), ready: info.readyToPlay, playing: info.playbackState === 'playing' };
       const brief = JSON.stringify(handle.status);
