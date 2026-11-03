@@ -17,6 +17,8 @@ const { UA } = require('./resolver');
 const FETCH_TIMEOUT = 15000;
 const MAX_ALLOWED = 4000;     // URLs remembered per session; live playlists keep adding segments
 const IDLE_MS = 30000;        // a session counts as playing for this long after its last fetch
+const RETRY_MS = 1000;        // wait between tries when a segment is not on the CDN yet
+const WINDOW = 12;            // segments served per live playlist; hosts often list only four
 
 const sessions = new Map();   // id -> { m3u8, referer, allowed: Set<string>, lastHit }
 
@@ -49,6 +51,61 @@ function allow(s, url) {
   if (s.allowed.has(url)) return;
   if (s.allowed.size >= MAX_ALLOWED) s.allowed.delete(s.allowed.values().next().value);
   s.allowed.add(url);
+}
+
+// Tags that describe the whole playlist; everything else before a URI belongs
+// to that segment.
+const HEADER_RE = /^#(EXTM3U|EXT-X-(VERSION|TARGETDURATION|MEDIA-SEQUENCE|DISCONTINUITY-SEQUENCE|PLAYLIST-TYPE|INDEPENDENT-SEGMENTS|START|ALLOW-CACHE|SERVER-CONTROL|PART-INF|ENDLIST))/i;
+const STICKY_RE = /^#EXT-X-(KEY|MAP)/i;
+const DISC_RE = /^#EXT-X-DISCONTINUITY$/i;
+
+// A live host often lists only its last few segments (four, 15 s, on some).
+// The relay has seen the earlier ones, so it serves up to WINDOW of them:
+// the player buffers more, rides through a slow fetch, and a skipped segment
+// costs less. The media sequence number moves back to match, and the
+// discontinuity sequence counts only what lies before the served window.
+// A gap or a reset in the host's numbering starts the window over.
+function extendWindow(text, url, s) {
+  if (/#EXT-X-ENDLIST/i.test(text) || !/#EXTINF/i.test(text)) return text;
+  const header = [], blocks = [];
+  let tags = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const t = raw.trim();
+    if (!t) continue;
+    if (t.startsWith('#')) { (HEADER_RE.test(t) ? header : tags).push(t); continue; }
+    blocks.push({ tags, uri: t });
+    tags = [];
+  }
+  if (!blocks.length) return text;
+  const num = (name) => Number(((header.find((h) => h.toUpperCase().startsWith(`#EXT-X-${name}:`)) || '').split(':')[1]) || 0);
+  const seq = num('MEDIA-SEQUENCE'), dseq = num('DISCONTINUITY-SEQUENCE');
+  blocks.forEach((b, i) => { b.seq = seq + i; });
+
+  s.windows = s.windows || new Map();
+  let w = s.windows.get(url);
+  const last = w && w.blocks[w.blocks.length - 1].seq;
+  if (!w || seq > last + 1 || seq < w.blocks[0].seq) w = { blocks: [] };
+  for (const b of blocks) if (!w.blocks.length || b.seq > w.blocks[w.blocks.length - 1].seq) w.blocks.push(b);
+  while (w.blocks.length > WINDOW) {
+    const gone = w.blocks.shift();
+    const next = w.blocks[0];
+    for (const t of gone.tags) if (STICKY_RE.test(t) && !next.tags.some((n) => n.split(':')[0].toUpperCase() === t.split(':')[0].toUpperCase())) next.tags.unshift(t);
+  }
+  s.windows.set(url, w);
+
+  // Discontinuities the host already counted that we still show.
+  let before = 0;
+  for (const b of w.blocks) {
+    if (b.seq < seq) before += b.tags.filter((t) => DISC_RE.test(t)).length;
+    else if (b.seq === seq && b.tags.some((t) => DISC_RE.test(t)) && !blocks[0].tags.some((t) => DISC_RE.test(t))) before++;
+  }
+  const out = header.map((h) => {
+    if (/^#EXT-X-MEDIA-SEQUENCE:/i.test(h)) return `#EXT-X-MEDIA-SEQUENCE:${w.blocks[0].seq}`;
+    if (/^#EXT-X-DISCONTINUITY-SEQUENCE:/i.test(h)) return `#EXT-X-DISCONTINUITY-SEQUENCE:${dseq - before}`;
+    return h;
+  });
+  for (const b of w.blocks) out.push(...b.tags, b.uri);
+  return out.join('\n') + '\n';
 }
 
 // Rewrite a playlist so every URI points back at /relay/<id>/m/<url> (another
@@ -90,6 +147,59 @@ function unwrapSegment(buf) {
   return { data: buf, ts: false, stripped: 0 };
 }
 
+// Drops the video packets before the first keyframe of an H.264 transport
+// stream, so a player joining mid-stream starts on a frame it can decode.
+// PAT, PMT and audio stay. Anything else comes back untouched.
+function trimToKeyframe(buf) {
+  if (buf.length < 188 * 3 || buf[0] !== 0x47 || buf[188] !== 0x47) return buf;
+  const n = Math.floor(buf.length / 188);
+  const pid = (o) => ((buf[o + 1] & 0x1f) << 8) | buf[o + 2];
+  const pusi = (o) => !!(buf[o + 1] & 0x40);
+  const body = (o) => (buf[o + 3] & 0x20 ? o + 5 + buf[o + 4] : o + 4);
+  const section = (o) => body(o) + 1 + buf[body(o)];   // past the pointer field
+  let pmtPid = -1, videoPid = -1;
+  for (let i = 0; i < n && pmtPid < 0; i++) {
+    const o = i * 188;
+    if (pid(o) !== 0 || !pusi(o)) continue;
+    const sec = section(o);
+    const len = ((buf[sec + 1] & 0x0f) << 8) | buf[sec + 2];
+    for (let p = sec + 8; p + 4 <= sec + 3 + len - 4; p += 4) {
+      if (buf.readUInt16BE(p) !== 0) { pmtPid = buf.readUInt16BE(p + 2) & 0x1fff; break; }
+    }
+  }
+  for (let i = 0; i < n && pmtPid >= 0 && videoPid < 0; i++) {
+    const o = i * 188;
+    if (pid(o) !== pmtPid || !pusi(o)) continue;
+    const sec = section(o);
+    const len = ((buf[sec + 1] & 0x0f) << 8) | buf[sec + 2];
+    const end = sec + 3 + len - 4;
+    let p = sec + 12 + (((buf[sec + 10] & 0x0f) << 8) | buf[sec + 11]);
+    while (p + 5 <= end) {
+      if (buf[p] === 0x1b) { videoPid = buf.readUInt16BE(p + 1) & 0x1fff; break; }
+      p += 5 + (((buf[p + 3] & 0x0f) << 8) | buf[p + 4]);
+    }
+  }
+  if (videoPid < 0) return buf;
+  const keyframeIn = (o) => {
+    for (let p = body(o); p + 3 < o + 188; p++) {
+      if (buf[p] === 0 && buf[p + 1] === 0 && buf[p + 2] === 1) { const t = buf[p + 3] & 0x1f; if (t === 5 || t === 7) return true; }
+    }
+    return false;
+  };
+  const keep = [];
+  let found = false, dropped = 0;
+  for (let i = 0; i < n; i++) {
+    const o = i * 188;
+    if (pid(o) === videoPid && !found) {
+      if (pusi(o) && keyframeIn(o)) found = true;
+      else { dropped++; continue; }
+    }
+    keep.push(buf.subarray(o, o + 188));
+  }
+  if (!found || !dropped) return buf;
+  return Buffer.concat(keep);
+}
+
 const ROUTE_RE = /^\/relay\/([A-Za-z0-9_-]+)\/(?:(index\.m3u8)|(m|s)\/([A-Za-z0-9_-]+))$/;
 
 function send(res, status, headers, body) {
@@ -114,7 +224,13 @@ async function handle(req, res, pathname) {
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
   let up;
   try {
-    up = await fetch(url, { headers: headersFor(s), signal: ctrl.signal, redirect: 'follow' });
+    // A segment the playlist already lists can take a moment to land on the
+    // CDN, so a 404 there gets two more tries before the player hears of it.
+    for (let attempt = 1; ; attempt++) {
+      up = await fetch(url, { headers: headersFor(s), signal: ctrl.signal, redirect: 'follow' });
+      if (up.status !== 404 || isPlaylist || attempt >= 3) break;
+      await new Promise((r) => setTimeout(r, RETRY_MS));
+    }
   } catch (e) {
     clearTimeout(timer);
     send(res, 502, { 'Content-Type': 'text/plain' }, `Could not reach the stream host: ${e.message}`);
@@ -126,13 +242,14 @@ async function handle(req, res, pathname) {
       const text = await up.text();
       if (!text.trim().startsWith('#EXTM3U')) { send(res, 502, { 'Content-Type': 'text/plain' }, 'The stream host did not return a playlist.'); return true; }
       s.lastHit = Date.now();
-      const body = rewritePlaylist(text, up.url, m[1], s);
+      const body = rewritePlaylist(extendWindow(text, url, s), up.url || url, m[1], s);
       send(res, 200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Content-Length': Buffer.byteLength(body) }, req.method === 'HEAD' ? '' : body);
       return true;
     }
     const buf = Buffer.from(await up.arrayBuffer());
     s.lastHit = Date.now();
-    const { data, ts } = unwrapSegment(buf);
+    let { data, ts } = unwrapSegment(buf);
+    if (ts && !s.joined) { s.joined = true; data = trimToKeyframe(data); }
     const type = ts ? 'video/mp2t' : (up.headers.get('content-type') || 'application/octet-stream');
     send(res, 200, { 'Content-Type': type, 'Content-Length': data.length }, req.method === 'HEAD' ? '' : data);
     return true;
@@ -141,4 +258,4 @@ async function handle(req, res, pathname) {
   }
 }
 
-module.exports = { create, pathFor, active, handle, rewritePlaylist, unwrapSegment };
+module.exports = { create, pathFor, active, handle, rewritePlaylist, extendWindow, unwrapSegment, trimToKeyframe };
