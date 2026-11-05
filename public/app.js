@@ -318,7 +318,6 @@
   // ---- sport boards: Football, Basketball, Hockey and Baseball share one view
   const LEAGUE = { football: 'nfl', basketball: 'nba', hockey: 'nhl', baseball: 'mlb' };
   const SITE = { nfl: 'nflbite', nba: 'nbabite', nhl: 'nhlbite', mlb: 'mlbbite' };
-  const START = { nfl: 'Kickoff', nba: 'Tip-off', nhl: 'Puck drop', mlb: 'First pitch' };
   const states = {};
   const stateOf = (league) => states[league] || (states[league] = { league, board: null, boardAt: 0, loading: false, streams: new Map(), scores: [], groups: null, playingUrl: '' });
   let L = null; // the league on screen
@@ -363,12 +362,23 @@
     return t && t <= Date.now() && Date.now() - t < GAME_MS ? 'live' : 'upcoming';
   };
   const startOf = (S, g) => { const e = scoreOf(S, g); return Date.parse((e && e.date) || g.kickoff || '') || Infinity; };
-  const whenLabel = (S, g) => {
-    const t = startOf(S, g);
-    if (t === Infinity) return g.when || 'Later';
-    const d = new Date(t);
-    const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-    return d.toDateString() === new Date().toDateString() ? `${START[S.league]} ${time}` : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+  // Coming up is grouped by day: "Tonight · Thu, Nov 5", "Tomorrow · Fri, Nov 6", "Sunday, Nov 8".
+  const dayKey = (t) => (t === Infinity ? '' : new Date(t).toDateString());
+  const dayLabel = (t) => {
+    if (t === Infinity) return 'Time not posted';
+    const d = new Date(t), tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    const date = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    if (dayKey(t) === new Date().toDateString()) return `${d.getHours() >= 17 ? 'Tonight' : 'Today'} · ${date}`;
+    if (dayKey(t) === tomorrow.toDateString()) return `Tomorrow · ${date}`;
+    return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  };
+  // No clock time when all the site gave was "1 day from now" and ESPN does not have the game.
+  const timeOf = (S, g) => { const t = startOf(S, g); return t === Infinity || (g.approx && !scoreOf(S, g)) ? '' : new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+  // "M&T Bank Stadium, Baltimore, MD · Prime Video" from ESPN. Without a match, whatever the site said about the day.
+  const whereOf = (S, g) => {
+    const e = scoreOf(S, g);
+    if (e) return [[e.venue, e.city].filter(Boolean).join(', '), e.tv].filter(Boolean).join(' · ');
+    return !g.kickoff && g.when && g.when !== 'Later' ? g.when : '';
   };
   // The sites do not agree on which team they print first; ESPN's order wins when it has the game.
   // ESPN also knows the nickname ("Red Wings", not "Wings"); without a match, the last word.
@@ -388,7 +398,7 @@
   const gameRow = (S, g, i, status) => {
     const row = el('div', 'row'); row.dataset.url = g.url; row.style.setProperty('--i', i);
     if (status === 'live') { const l = el('div', 'live'); l.append(el('i'), document.createTextNode('LIVE')); row.appendChild(l); }
-    else row.appendChild(el('div', 'when', status === 'final' ? 'FINAL' : ''));
+    else row.appendChild(el('div', 'when', status === 'final' ? 'FINAL' : timeOf(S, g)));
     const main = el('div', 'main'); const src = el('div', 'src'); const acts = el('div', 'acts');
     main.append(teamsCell(S, g, status), src);
     row.append(main, acts);
@@ -397,7 +407,7 @@
     // Every row gets the actions. Live rows show their best stream once the
     // list loads; the rest fetch it when a button is pressed.
     if (status === 'live') src.appendChild(el('span', 'skel'));
-    else { src.textContent = `${whenLabel(S, g)} · press Watch to look for streams`; src.classList.add('quiet'); }
+    else { src.textContent = src.title = whereOf(S, g); src.classList.add('quiet'); }
     const watch = el('button', 'btn small go', 'Watch'); watch.type = 'button'; watch.addEventListener('click', () => playGame(S, g, 'mpv'));
     const cast = el('button', 'btn small', 'Cast'); cast.type = 'button'; cast.addEventListener('click', () => playGame(S, g, 'cast'));
     const more = el('button', 'btn small ghost', 'More'); more.type = 'button'; more.setAttribute('aria-label', `More streams for ${titleOf(S, g)}`); more.addEventListener('click', () => showPick(S, g));
@@ -426,7 +436,12 @@
     }
     if (groups.upcoming.length) {
       boardEl.appendChild(sectionHead('Coming up', `${groups.upcoming.length}`, false));
-      const rows = el('div', 'rows'); for (const g of groups.upcoming) rows.appendChild(gameRow(S, g, i++, 'upcoming')); boardEl.appendChild(rows);
+      let day = null, rows;
+      for (const g of groups.upcoming) {
+        const t = startOf(S, g);
+        if (dayKey(t) !== day) { day = dayKey(t); rows = el('div', 'rows'); boardEl.append(el('div', 'day-h', dayLabel(t)), rows); }
+        rows.appendChild(gameRow(S, g, i++, 'upcoming'));
+      }
     }
     if (groups.final.length) {
       boardEl.appendChild(sectionHead('Final', `${groups.final.length}`, false));

@@ -34,6 +34,20 @@ const fixture = (n) => fs.readFileSync(path.join(__dirname, 'fixtures', n), 'utf
   assert.equal(new Set(urls).size, urls.length, 'no duplicate cards');
 }
 
+// --- the home page on Nov 5, 2026: the time badge became a <p>, which the
+// parser used to read as the first team ("Tomorrow at Baltimore Ravens")
+{
+  const b = parseBoard(fixture('nflbite-home-nov5.html'));
+  assert.equal(b.live.length, 0, 'nothing live on a Thursday afternoon');
+  assert.equal(b.upcoming.length, 13, 'thirteen games');
+  const bal = b.upcoming.find((g) => /Ravens/.test(g.title));
+  assert.deepEqual([bal.away, bal.home, bal.when], ['Baltimore Ravens', 'Jacksonville Jaguars', 'Tomorrow']);
+  const ind = b.upcoming.find((g) => /Colts/.test(g.title));
+  assert.deepEqual([ind.away, ind.home, ind.when], ['Indianapolis Colts', 'Dallas Cowboys', '2 days from now']);
+  assert.deepEqual(b.channels.map((c) => c.title), ['NFL Redzone', 'NFL NETWORK']);
+  for (const g of b.upcoming) assert.doesNotMatch(g.title, /now|tomorrow/i, `a time label in "${g.title}"`);
+}
+
 // --- a game page: six stream rows after the header
 {
   const rows = parseStreams(fixture('nflbite-game.html'));

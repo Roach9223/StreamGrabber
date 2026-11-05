@@ -94,7 +94,9 @@ h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; line-
 
 /* ---- board rows */
 .rows { border-top: 1px solid var(--line); }
-.row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 8px 9px 4px; border-bottom: 1px solid var(--line); transition: background var(--dur); animation: row-in var(--dur) var(--ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
+.day-h { padding: 16px 4px 8px; font: 500 13px/1 var(--sans); color: var(--text); }
+.sec-h + .day-h { padding-top: 4px; }
+.row { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 9px 8px 9px 4px; border-bottom: 1px solid var(--line); transition: background var(--dur); animation: row-in var(--dur) var(--ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
 @keyframes row-in { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 .row:hover { background: rgba(233,237,242,.03); }
 .row.playing { background: rgba(61,245,140,.05); }

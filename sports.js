@@ -9,7 +9,7 @@
 //   streams(league, url)  { title, streams: ranked rows }
 //   scores(league)        { games: [{ away, home, state, detail, ... }], at }
 //
-// A game is { id, url, away, home, title, kickoff (ISO or null), when? }.
+// A game is { id, url, away, home, title, kickoff (ISO or null), approx?, when? }.
 // Sites disagree on which team they print first, so away/home is the site's
 // order; the page trusts ESPN's order when it has a match.
 
@@ -48,18 +48,28 @@ function parseFromNow(when, now = new Date()) {
   return new Date(Math.round(t / 300000) * 300000).toISOString();
 }
 
-const slugName = (s) => s.split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+// A site label as a kickoff. "2 days from now" and "4 hours from now" are rounded
+// by the site, so they place a game on a day but are marked approx: the page
+// shows no clock time for them unless ESPN has the game.
+function fromLabel(when, now) {
+  const exact = parseUtcLabel(when, now);
+  const kickoff = exact || parseFromNow(when, now);
+  return { kickoff, approx: !!kickoff && !exact && !/min/i.test(when) };
+}
+
+const slugName =(s) => s.split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 
 const LEAGUES = {
   nfl: {
     site: 'nflbite', home: 'https://www.nflbite.is/', espn: 'football/nfl',
     gameHost: /^https:\/\/links\.nflbite\.run\//i,
+    futureWindow: 7 * 24 * HOUR, // Thursday, Sunday and Monday games are one slate
     parseBoard(html, now) {
       const b = nflbite.parseBoard(html);
       return {
         live: b.live.map((g) => ({ ...g, kickoff: null })),
         channels: b.channels,
-        upcoming: b.upcoming.map((g) => ({ ...g, kickoff: parseUtcLabel(g.when, now) || parseFromNow(g.when, now) })),
+        upcoming: b.upcoming.map((g) => ({ ...g, ...fromLabel(g.when, now) })),
       };
     },
     parseStreams,
@@ -81,7 +91,7 @@ const LEAGUES = {
         const badge = strip((m[2].match(/class="match-status-badge">([\s\S]*?)<\/div>/i) || [])[1] || '');
         const g = { id: url.split('/').filter(Boolean).pop(), url, away: names[0], home: names[1], title: `${names[0]} vs ${names[1]}` };
         if (/live now/i.test(badge)) out.live.push({ ...g, kickoff: null });
-        else out.upcoming.push({ ...g, when: badge || 'Later', kickoff: parseFromNow(badge, now) });
+        else out.upcoming.push({ ...g, when: badge || 'Later', ...fromLabel(badge, now) });
       }
       return out;
     },
@@ -144,9 +154,9 @@ const LEAGUES = {
   },
 };
 
-// Keep tonight and tomorrow. Games without a time stay, since nothing says they are old.
-function windowed(parsed, now = new Date()) {
-  const keep = (g) => { if (!g.kickoff) return true; const t = Date.parse(g.kickoff); return now - t < PAST_WINDOW && t - now < FUTURE_WINDOW; };
+// Keep tonight and tomorrow (the week for the NFL). Games without a time stay, since nothing says they are old.
+function windowed(parsed, now = new Date(), future = FUTURE_WINDOW) {
+  const keep = (g) => { if (!g.kickoff) return true; const t = Date.parse(g.kickoff); return now - t < PAST_WINDOW && t - now < future; };
   return { ...parsed, upcoming: parsed.upcoming.filter(keep) };
 }
 
@@ -158,7 +168,7 @@ async function board(league, { fresh = false } = {}) {
   if (!fresh && hit && Date.now() - hit.at < BOARD_TTL) return hit.board;
   const now = new Date();
   const html = await get(L.home);
-  const b = { site: L.site, home: L.home, ...windowed(L.parseBoard(html, now), now), at: now.toISOString() };
+  const b = { site: L.site, home: L.home, ...windowed(L.parseBoard(html, now), now, L.futureWindow), at: now.toISOString() };
   boardCache.set(league, { at: Date.now(), board: b });
   return b;
 }
@@ -172,8 +182,9 @@ async function streams(league, gameUrl) {
   return { title, streams: rank(L.parseStreams(html)) };
 }
 
-// ESPN's scoreboard: every game today with state pre/in/post, a short status
-// line ("Q3 7:42", "Final/OT", "11/2 - 8:15 PM EST"), scores and a UTC date.
+// ESPN's scoreboard: every game today (this week for the NFL) with state
+// pre/in/post, a short status line ("Q3 7:42", "Final/OT", "11/2 - 8:15 PM EST"),
+// scores, a UTC date, the venue and the network.
 const scoreCache = new Map();
 async function scores(league) {
   const L = LEAGUES[league];
@@ -196,8 +207,11 @@ async function scores(league) {
     const side = (ha) => (c.competitors || []).find((x) => x.homeAway === ha) || { team: {} };
     const away = side('away'), home = side('home');
     const st = (e.status && e.status.type) || {};
+    const addr = (c.venue && c.venue.address) || {};
     return {
       id: e.id, date: e.date, state: st.state || 'pre', detail: st.shortDetail || '',
+      // Where it is played and the national network, when ESPN lists one.
+      venue: (c.venue && c.venue.fullName) || '', city: [addr.city, addr.state || addr.country].filter(Boolean).join(', '), tv: c.broadcast || '',
       away: away.team.displayName || '', home: home.team.displayName || '',
       awayNick: away.team.name || '', homeNick: home.team.name || '',
       awayAbbr: away.team.abbreviation || '', homeAbbr: home.team.abbreviation || '',

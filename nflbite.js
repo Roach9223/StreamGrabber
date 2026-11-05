@@ -10,7 +10,8 @@
 // quality, language, ad count, channel, and a thank-you count.
 //
 // Node built-ins only. Parsing is regex over the saved markup; the test in
-// tools/test-nflbite.js runs it over pages saved on Nov 1, 2026.
+// tools/test-nflbite.js runs it over pages saved on Nov 1 and Nov 5, 2026
+// (the site restyled its cards in between).
 
 const { UA } = require('./resolver');
 
@@ -25,7 +26,8 @@ function parseBoard(html) {
     if (seen.has(url)) continue;
     seen.add(url);
     const card = m[2];
-    const names = [...card.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((p) => strip(p[1])).filter(Boolean);
+    // Since Nov 5, 2026 the time badge is a <p class="time-badge"> too; it is not a team.
+    const names = [...card.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/gi)].filter((p) => !/time-badge/i.test(p[1])).map((p) => strip(p[2])).filter(Boolean);
     if (names.length < 2) continue;
     const [first, second] = names;
     const live = /Live Now/i.test(card);
@@ -38,7 +40,7 @@ function parseBoard(html) {
     const game = { id, url, away: first, home: second, title: `${first} at ${second}` };
     if (live) out.live.push(game);
     else {
-      const label = strip((card.match(/<span class="text-muted[^"]*">([\s\S]*?)<\/span>/i) || [])[1] || '');
+      const label = strip((card.match(/<(span|p) class="(?:text-muted|time-badge)[^"]*">([\s\S]*?)<\/\1>/i) || [])[2] || '');
       out.upcoming.push({ ...game, when: label || 'Later' });
     }
   }

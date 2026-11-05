@@ -31,6 +31,14 @@ assert.equal(parseFromNow('18 hr 30 min from now', new Date('2026-11-01T12:00:40
   assert.equal(was.when, 'Tomorrow');
   assert.equal(was.kickoff, null, 'no time on a Tomorrow label');
 }
+// A label that only counts days places the game on a day and is marked approx.
+{
+  const b = LEAGUES.nfl.parseBoard(fixture('nflbite-home-nov5.html'), NOW);
+  const ind = b.upcoming.find((g) => g.away === 'Indianapolis Colts');
+  assert.equal(ind.when, '2 days from now');
+  assert.equal(ind.kickoff, '2026-11-03T12:00:00.000Z');
+  assert.equal(ind.approx, true, 'a days-from-now label is approximate');
+}
 
 // --- nba: six cards, two live, kickoffs from "N hr M min from now"
 {
@@ -44,6 +52,7 @@ assert.equal(parseFromNow('18 hr 30 min from now', new Date('2026-11-01T12:00:40
   const cle = b.upcoming.find((g) => g.away === 'Cleveland Cavaliers');
   assert.equal(cle.when, '18 hr 30 min from now');
   assert.equal(cle.kickoff, '2026-11-02T06:30:00.000Z');
+  assert.equal(cle.approx, false, 'a label with minutes is a real time');
   const rows = LEAGUES.nba.parseStreams(fixture('nbabite-game.html'));
   assert.equal(rows.length, 6, 'six stream rows');
   assert.equal(rows[0].name, 'Streameast');
@@ -93,6 +102,8 @@ assert.equal(parseFromNow('18 hr 30 min from now', new Date('2026-11-01T12:00:40
     { title: 'undated', kickoff: null },
   ] };
   assert.deepEqual(windowed(parsed, NOW).upcoming.map((g) => g.title), ['tonight', 'tomorrow', 'undated']);
+  // The NFL plays Thursday, Sunday and Monday, so its board keeps the week.
+  assert.deepEqual(windowed(parsed, NOW, LEAGUES.nfl.futureWindow).upcoming.map((g) => g.title), ['tonight', 'tomorrow', 'next week', 'undated']);
 }
 
 console.log('sports: all checks passed');
