@@ -317,13 +317,15 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .facts b { font: 400 12px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .flag { font: 400 12px/1.45 var(--mono); color: var(--warn); }
 /* A game market: each side's fair price, then a row per sportsbook. The better price is the brighter row. */
+.props:has(.lside) { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); } /* room for a book's name, its own line, its price and the return */
 .lside { display: grid; gap: 6px; }
 .lside-top { display: grid; gap: 5px; }
 .lside-top b { font-size: 15px; font-weight: 600; color: var(--text); }
 .lside-top span { font: 400 12px/1.2 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-.offer { display: grid; grid-template-columns: minmax(0, 1fr) auto 62px; gap: 10px; align-items: baseline; padding: 9px 10px; border-radius: var(--r-ctl); background: rgba(233, 237, 242, .05); font: 400 12px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.offer { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: baseline; padding: 9px 8px; border-radius: var(--r-ctl); background: rgba(233, 237, 242, .05); font: 400 12px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .offer b { font-weight: 500; }
-.offer small { font-size: 12px; color: var(--faint); text-align: right; }
+.offer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.offer small { font-size: 12px; color: var(--faint); text-align: right; min-width: 46px; white-space: nowrap; }
 .offer.best { background: rgba(233, 237, 242, .14); color: var(--text); }
 .offer.best small { color: var(--muted); }
 .offer.pick, .offer.pick small { background: rgba(61, 245, 140, .1); color: var(--go); }

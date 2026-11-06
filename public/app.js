@@ -895,10 +895,14 @@
       const most = Math.max(...s.offers.filter((o) => o.edge != null).map((o) => o.edge));
       for (const o of s.offers) {
         const same = o.edge != null;
+        // A book on its own number shows that number. It has a return once the engine has simulated the game.
+        const other = o.line != null && o.line !== (m.market === 'spread' && s.side === 'away' ? -m.line : m.line);
         const row = el('div', 'offer' + (same && o.edge === most ? ' best' : '') + (o.pick && o.book === book ? ' pick' : ''));
-        const line = same || o.line == null ? '' : `${m.market === 'spread' && o.line > 0 ? '+' : ''}${o.line} `;
+        const line = other ? `${m.market === 'spread' && o.line > 0 ? '+' : ''}${o.line} ` : '';
         row.append(el('span', '', o.name), el('b', '', line + priced(o.price)), el('small', '', same ? signed(o.edge) : 'off line'));
-        row.title = same ? `A bet here returns ${signed(o.edge)} on average, measured against the fair chance.` : `${o.name} has a different line, so its price is not compared.`;
+        row.title = !same ? `${o.name} has a different line, so its price is not compared.`
+          : other ? `${o.name} has a different line. From past games with lines like these, a bet here returns ${signed(o.edge)} on average.`
+            : `A bet here returns ${signed(o.edge)} on average, measured against the fair chance.`;
         box.appendChild(row);
       }
       c.appendChild(box);
@@ -991,7 +995,7 @@
     if (shown.length) {
       const grid = el('div', 'props'); shown.forEach((x, i) => grid.appendChild(x.card(i)));
       out.push(grid);
-      if (isLine) out.push(el('p', 'quiet-line', 'Fair price is the middle of the sportsbooks with their cut taken out. The percent beside a book is what a bet there returns on average. No pick is made from these yet.'));
+      if (isLine) out.push(el('p', 'quiet-line', 'Fair price is the middle of the sportsbooks with their cut taken out. The percent beside a book is what a bet there returns on average. A line is a pick when that is 2% or more.'));
     } else {
       const here = oneGame ? 'this game' : 'these games';
       out.push(el('p', 'quiet-line', isLine
@@ -1139,8 +1143,9 @@
       e.appendChild(open); body.appendChild(e); return;
     }
     const part = g.books[book], { B, name } = bookOf();
-    const sc = g.scratches, outs = sc && sc.out ? sc.out.length : 0;
-    stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today')], name, !B || B.proven);
+    const sc = g.scratches, outs = sc && sc.out ? sc.out.length : 0, sim = g.lines && g.lines.sim;
+    const score = sim && `Simulated score: ${nick(g.away)} ${Math.round(sim.away_points)}, ${nick(g.home)} ${Math.round(sim.home_points)}`;
+    stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today'), score], name, !B || B.proven);
     body.append(...bestBets('Best bets for this game', [g], Infinity, true));
     if (part && part.legs.length) body.append(headWith('Best parlays in this game', undefined, stakeBox()), slips(part.tiers));
     paintStake();
