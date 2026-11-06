@@ -830,7 +830,24 @@
     document.querySelectorAll('[data-top]').forEach((n) => { n.textContent = money(stake * Number(n.dataset.top)); });
     document.querySelectorAll('[data-ev]').forEach((n) => { const ev = Number(n.dataset.ev); n.textContent = `${ev >= 0 ? '+' : '-'}${money(Math.abs(ev) * stake)} per entry`; });
     document.querySelectorAll('[data-stake]').forEach((n) => { n.textContent = money(stake); });
-    document.querySelectorAll('.stake input').forEach((i) => { if (i !== document.activeElement) i.value = String(stake); });
+    document.querySelectorAll('.stake:not(.bankroll) input').forEach((i) => { if (i !== document.activeElement) i.value = String(stake); });
+    document.querySelectorAll('.bankroll input').forEach((i) => { if (i !== document.activeElement) i.value = bankroll ? String(bankroll) : ''; });
+    document.querySelectorAll('[data-share]').forEach((n) => {
+      const s = Number(n.dataset.share), share = `${(s * 100).toFixed(1)}%`;
+      n.textContent = !(s > 0) ? 'None' : !bankroll ? share : bankroll * s < 1 ? '<$1' : money(Math.round(bankroll * s));
+      const sub = n.nextElementSibling; if (sub && sub.tagName === 'I') sub.textContent = !(s > 0) ? 'no edge' : bankroll ? `${share} of bankroll` : 'of bankroll';
+    });
+  };
+  // The engine suggests a share of the bankroll for each bet. With a bankroll typed in, that share shows in dollars.
+  let bankroll = 0;
+  try { const b = Number(localStorage.getItem('bankroll')); if (b >= 1) bankroll = b; } catch {}
+  const SHARE_TIP = 'Suggested stake: a quarter of the Kelly stake, never more than 2% of the bankroll. It is only as good as the win chances.';
+  const bankrollBox = () => {
+    const l = el('label', 'stake bankroll', 'Bankroll $'); l.title = 'What you have set aside to bet with. It stays on this PC.';
+    const i = el('input'); i.type = 'number'; i.min = '0'; i.step = '10'; i.inputMode = 'decimal'; i.placeholder = 'none'; i.value = bankroll ? String(bankroll) : '';
+    i.addEventListener('input', () => { const v = Number(i.value); bankroll = v >= 1 ? v : 0; try { localStorage.setItem('bankroll', String(bankroll)); } catch {} paintStake(); });
+    l.appendChild(i);
+    return l;
   };
   const stakeBox = () => {
     const l = el('label', 'stake', 'Stake $');
@@ -874,6 +891,7 @@
     fact('Model', g.model == null ? 'none' : pct(g.model), 'What our own projection says');
     fact('Needs', pct(evenOf(g)), 'Win chance where this pick breaks even');
     fact('Books', String(g.books), 'Sportsbooks with a line on this');
+    if (ok && g.stake != null) { fact('Stake', '', SHARE_TIP); facts.lastChild.lastChild.dataset.share = String(g.stake); }
     if (g.live) { w.lastChild.textContent = 'to win, before kickoff'; c.append(head, line, sides, nowBlock(g, still), call, facts); }
     else c.append(head, line, sides, call, gaugeOf(g), facts);
     for (const f of g.flags || []) c.appendChild(el('div', 'flag', f));
@@ -934,6 +952,7 @@
     if (e.cash > e.chance + 0.0005) num('Money back', pct(e.cash), 'Chance the entry pays back the stake or more');
     const per = el('i'); per.dataset.ev = String(e.ev);
     num('Expected', signed(e.ev), 'Average return on the stake, if the win chances are right', per).className = e.ev > 0 ? 'pos' : '';
+    if (e.stake != null) num('Suggested', '', SHARE_TIP, el('i')).children[1].dataset.share = String(e.stake);
     const sels = el('div', 'sels'); for (const g of e.legs) sels.appendChild(selRow(g));
     c.append(head, pay, nums);
     if (e.live) c.appendChild(el('div', 'tally', tallyText(e.live)));
@@ -1103,7 +1122,7 @@
     }
     const about = sc === 'window' ? `${b.window.games} game${b.window.games === 1 ? '' : 's'} · ${kickLabel(b.window.kickoff)}` : `${b.games.length} games · ${B ? B.legs : 0} ${name} lines priced`;
     root.append(...bestBets('Best bets this week', b.games, TOP, false));
-    root.append(headWith('Best parlays', about, seg, stakeBox()), slips(B && B[sc]));
+    root.append(headWith('Best parlays', about, seg, stakeBox(), bankrollBox()), slips(B && B[sc]));
 
     root.appendChild(sectionHead('By game', String(b.games.length), false));
     const rows = el('div', 'rows bets');
@@ -1182,7 +1201,7 @@
       body.appendChild(sectionHead('Picks before kickoff', picks.length ? `${picks.length} with an edge · ${tallyText(part.record)}` : 'None had an edge', false));
       const grid = el('div', 'props'); part.legs.forEach((x, i) => grid.appendChild(propCard(x, i, still)));
       body.appendChild(grid);
-      body.append(headWith('Stacks before kickoff', undefined, stakeBox()), slips(part.tiers));
+      body.append(headWith('Stacks before kickoff', undefined, stakeBox(), bankrollBox()), slips(part.tiers));
       paintStake();
       betDlg.scrollTop = top;
       return;
@@ -1198,7 +1217,7 @@
     const score = sim && `Simulated score: ${nick(g.away)} ${Math.round(sim.away_points)}, ${nick(g.home)} ${Math.round(sim.home_points)}`;
     stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today'), score], name, !B || B.proven);
     body.append(...bestBets('Best bets for this game', [g], Infinity, true));
-    if (part && part.legs.length) body.append(headWith('Best parlays in this game', undefined, stakeBox()), slips(part.tiers));
+    if (part && part.legs.length) body.append(headWith('Best parlays in this game', undefined, stakeBox(), bankrollBox()), slips(part.tiers));
     paintStake();
   };
   const openBet = (find, live, title) => { betOpen = { find, live, title }; $('bet-body').dataset.game = ''; renderBet(); if (!betDlg.open) betDlg.showModal(); betDlg.scrollTop = 0; loadLive(); };

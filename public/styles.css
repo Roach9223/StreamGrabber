@@ -312,6 +312,7 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .gauge .tick { position: absolute; top: -3px; width: 2px; height: 10px; margin-left: -1px; background: var(--text); border-radius: 1px; }
 .prop.off .gauge .fill { background: var(--line-2); }
 .facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; }
+.facts:has(> :nth-child(5)) { grid-template-columns: repeat(5, auto); }
 .facts div { display: grid; gap: 5px; }
 .facts small { font: 400 11px/1 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
 .facts b { font: 400 12px/1 var(--mono); font-variant-numeric: tabular-nums; }
