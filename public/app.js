@@ -679,7 +679,8 @@
   // ---- betting. A local engine does the math; this only draws the board it
   // sends. The nav item and the Bet buttons stay hidden until it answers.
   const BOOKS = [['underdog', 'Underdog'], ['draftkings', 'DraftKings'], ['fanduel', 'FanDuel']];
-  const TIERS = [['safe', 'Safe'], ['value', 'Best value'], ['aggressive', 'Aggressive']];
+  // The keys are the engine's. The first is the entry most likely to hit, the second the best expected return, the third the biggest payout.
+  const TIERS = [['safe', 'Most likely'], ['value', 'Risky'], ['aggressive', 'Aggressive']];
   const bets = { up: false, board: null, busy: false, note: '', live: null, record: null };
   let book = 'underdog';
   try { const saved = localStorage.getItem('book'); if (BOOKS.some(([k]) => k === saved)) book = saved; } catch {}
@@ -936,7 +937,7 @@
     return c;
   };
   const legKey = (e) => e && e.kind + '|' + e.legs.map((g) => `${g.player_id} ${g.stat} ${g.side} ${g.line}`).sort().join('|');
-  // An entry the way a bet slip shows it: what it pays on the stake, the odds of that, then the picks.
+  // An entry the way a bet slip shows it: the chance it hits, what it pays on the stake, then the picks.
   const slipCard = (key, title, e, i, sameAs) => {
     const c = el('article', `slip ${key}`); c.style.setProperty('--i', i);
     const name = el('div', 'tier-name'); name.append(el('i'), document.createTextNode(title));
@@ -944,11 +945,12 @@
     const head = el('div', 'slip-head'); head.append(name, el('span', 'kind', e.kind));
     const pay = el('div', 'slip-pay');
     const cash = el('div', 'cash'); const st = el('span'); st.dataset.stake = '1'; const out = el('b'); out.dataset.top = String(e.top);
-    cash.append(st, document.createTextNode(' pays'), out);
-    pay.append(el('b', 'pays', e.pays), cash);
+    cash.append(document.createTextNode(`${e.pays} · `), st, document.createTextNode(' pays'), out);
+    const hit = el('div', 'hit'); hit.append(el('b', 'pays', pct(e.chance)), el('small', '', 'chance every pick wins'));
+    hit.title = 'Built from each pick\'s win chance. Picks from one game are measured together.';
+    pay.append(hit, cash);
     const nums = el('div', 'nums');
     const num = (k, v, tip, sub) => { const d = el('div'); d.append(el('small', '', k), el('b', '', v)); if (sub) d.appendChild(sub); d.title = tip; nums.appendChild(d); return d; };
-    num('All hit', pct(e.chance), 'Chance every pick wins');
     if (e.cash > e.chance + 0.0005) num('Money back', pct(e.cash), 'Chance the entry pays back the stake or more');
     const per = el('i'); per.dataset.ev = String(e.ev);
     num('Expected', signed(e.ev), 'Average return on the stake, if the win chances are right', per).className = e.ev > 0 ? 'pos' : '';

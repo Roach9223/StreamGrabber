@@ -252,7 +252,7 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .quiet-line { margin: 0; color: var(--muted); font-size: 13px; }
 .props + .quiet-line { margin-top: 12px; }
 
-/* Entry slips: what it pays on the stake, the odds of that, then the picks. */
+/* Entry slips: the chance every pick wins, what it pays on the stake, then the picks. */
 .slips { display: grid; grid-template-columns: repeat(auto-fit, minmax(264px, 1fr)); gap: 12px; align-items: start; }
 .slip { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px; display: grid; gap: 14px; min-width: 0; animation: tier-in 340ms var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
 @keyframes tier-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -267,7 +267,8 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .slip.none .kind { font: 700 15px/1.2 var(--sans); }
 .slip-pay { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .slip .pays { font-size: 40px; font-weight: 700; letter-spacing: -.02em; line-height: .9; font-variant-numeric: tabular-nums; }
-.slip .cash { font: 400 12px/1.2 var(--mono); color: var(--muted); text-align: right; }
+.slip .hit small { display: block; margin-top: 8px; font: 400 11px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.slip .cash { margin-left: auto; font: 400 12px/1.2 var(--mono); color: var(--muted); text-align: right; }
 .slip .cash b { display: block; margin-top: 4px; font: 500 18px/1 var(--mono); color: var(--go); font-variant-numeric: tabular-nums; }
 .nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 12px 12px; padding: 12px 0; border-block: 1px solid var(--line); }
 .nums small { display: block; font: 400 11px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); margin-bottom: 6px; }
