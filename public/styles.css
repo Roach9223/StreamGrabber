@@ -338,6 +338,18 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .notes { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--faint); max-width: 90ch; }
 .rows.bets .row { grid-template-columns: 148px minmax(0, 1fr) auto; }
 
+/* Who is out: each team's load on offense and defense, then the regulars missing. */
+.outs { display: grid; grid-template-columns: repeat(auto-fit, minmax(264px, 1fr)); gap: 12px; align-items: start; }
+.out { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px; display: grid; gap: 14px; min-width: 0; animation: tier-in 340ms var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.loads { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.load { display: grid; gap: 8px; }
+.load-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.load-top small { font: 400 11px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.load-top b { font: 500 20px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.load.heavy .load-top b { color: var(--warn); }
+.load.heavy .meter .fill { background: var(--warn); }
+.out .share { font: 400 12px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 /* Record: graded picks by stat, side and stack. */
 .rec-note { margin: 8px 4px 0; font: 400 12px/1.5 var(--mono); color: var(--muted); max-width: 90ch; }
 .rec-wrap { overflow-x: auto; margin-top: 12px; border-top: 1px solid var(--line); }
@@ -386,7 +398,7 @@ dialog#bet[open]::backdrop { animation: fade-in 240ms ease-out both; }
 .bet-head { position: sticky; top: 0; z-index: 1; background: var(--bg); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 0 12px; }
 .bet-head h2 { margin-top: 8px; }
 dialog#bet .mode { padding-top: 0; }
-@media (prefers-reduced-motion: reduce) { .slip, .prop, dialog#bet[open], dialog#bet[open]::backdrop { animation: none; } .gauge .fill, .meter .fill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .slip, .prop, .out, dialog#bet[open], dialog#bet[open]::backdrop { animation: none; } .gauge .fill, .meter .fill { transition: none; } }
 
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 8px); opacity: 0; pointer-events: none; padding: 10px 14px; border-radius: var(--r-ctl); background: var(--text); color: var(--bg); font-weight: 700; font-size: 13px; transition: opacity var(--dur), transform var(--dur); z-index: 5; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }

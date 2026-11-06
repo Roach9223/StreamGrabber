@@ -1165,6 +1165,47 @@
   };
   const betGame = (S, g) => matchGame(bets.board && bets.board.games, S, g);
   const liveGame = (S, g) => matchGame(bets.live && bets.live.games, S, g);
+  // Who is out for a game: each team's load in starters' worth of snaps, then the regulars missing.
+  // It is there for reading the game. No pick is moved by these numbers.
+  const OUT_GROUPS = { RB: 'Running back', WR: 'Receiver', TE: 'Tight end', OL: 'Offensive line', DL: 'Defensive line', LB: 'Linebacker', CB: 'Corner', S: 'Safety' };
+  const HEAVY = 1.5, FULL = 3, OUT_SHOWN = 6; // where a unit reads short-handed, where its bar is full, and the names listed a team
+  const outNodes = (g) => {
+    if (!g.out) return [];
+    const [, , awayCode, homeCode] = String(g.game_id).split('_');
+    const grid = el('div', 'outs');
+    [[g.away, awayCode], [g.home, homeCode]].forEach(([team, code], i) => {
+      const t = g.out[code], card = el('div', 'out'); card.style.setProperty('--i', i);
+      card.appendChild(el('div', 'tier-name', nick(team)));
+      grid.appendChild(card);
+      if (!t) { card.appendChild(el('p', 'quiet-line', 'No snap counts for this team yet.')); return; }
+      const loads = el('div', 'loads');
+      for (const [label, v] of [['Offense', t.load_off], ['Defense', t.load_def]]) {
+        const d = el('div', 'load' + (v >= HEAVY ? ' heavy' : ''));
+        const top = el('div', 'load-top'); top.append(el('small', '', label), el('b', '', v.toFixed(1)));
+        const bar = el('div', 'meter'), fill = el('span', 'fill'); bar.appendChild(fill);
+        bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${v.toFixed(1)} starters' worth of the ${label.toLowerCase()} is out`);
+        requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${Math.min(1, v / FULL) * 100}%`; }));
+        d.append(top, bar); loads.appendChild(d);
+      }
+      card.appendChild(loads);
+      // A load with no name under it is part-time players: say so, or the two numbers and the list seem to disagree.
+      const rest = t.load_off + t.load_def - t.regulars.reduce((s, m) => s + m.share, 0) >= 0.3;
+      if (!t.regulars.length) { card.appendChild(el('p', 'quiet-line', rest ? 'No regular starter is out. The load is part-time players.' : 'No regular starter is out.')); return; }
+      const men = el('div', 'sels');
+      for (const m of t.regulars.slice(0, OUT_SHOWN)) {
+        const r = el('div', 'sel');
+        r.append(el('span', 'who', m.name), el('span', 'share', `${Math.round(m.share * 100)}% of snaps`),
+          el('span', 'meta', `${OUT_GROUPS[m.group] || m.position} · ${m.why === 'report' ? 'ruled out' : 'did not play last game'}`));
+        men.appendChild(r);
+      }
+      card.appendChild(men);
+      const more = t.regulars.length - OUT_SHOWN;
+      if (more > 0) card.appendChild(el('p', 'quiet-line', `And ${more} more.`));
+      else if (rest) card.appendChild(el('p', 'quiet-line', 'The rest of the load is part-time players.'));
+    });
+    const note = el('p', 'rec-note', 'The numbers are starters\' worth of snaps out: 1.0 is one full-time starter. A regular played half or more of his unit\'s snaps over the team\'s last four games. A man who missed the last game and is not on the injury report is counted as out, a call that was right 84% of the time on past seasons. Quarterbacks are not counted. These loads did not make the projections better when tested, so no pick is moved by them.');
+    return [sectionHead('Who is out', 'regulars by snap share', false), grid, note];
+  };
   const betDlg = $('bet');
   const renderBet = () => {
     if (!betOpen) return;
@@ -1217,6 +1258,7 @@
     const score = sim && `Simulated score: ${nick(g.away)} ${Math.round(sim.away_points)}, ${nick(g.home)} ${Math.round(sim.home_points)}`;
     stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today'), score], name, !B || B.proven);
     body.append(...bestBets('Best bets for this game', [g], Infinity, true));
+    body.append(...outNodes(g));
     if (part && part.legs.length) body.append(headWith('Best parlays in this game', undefined, stakeBox(), bankrollBox()), slips(part.tiers));
     paintStake();
   };
