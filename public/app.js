@@ -688,86 +688,151 @@
     const toKick = Date.parse(kickoff) - Date.now();
     if (toKick <= 0) return { cls: 'badge off', text: 'Kicked off', tip: 'These were the last picks before kickoff.' };
     if (minsOld(pulled) <= 30 && toKick <= 3600000) return { cls: 'badge ok', text: 'Final call', tip: 'Fresh lines, close to kickoff. This is the window the 2025 test was run on.' };
-    return { cls: 'badge warn', text: 'Early look', tip: 'Refresh inside the last hour before kickoff. Earlier than that, the 2025 test found no edge.' };
+    return { cls: 'badge warn', text: 'Early look', tip: 'Not a bet yet. Refresh inside the last hour before kickoff. Earlier than that, the 2025 test found no edge.' };
   };
-  const stripInto = (box, pulled, kickoff, parts, hint = true) => {
+  // The call first, in a sentence, then the facts it rests on.
+  const callLine = (cls, tag, say) => { const d = el('div', 'call-line'); d.append(el('span', cls, tag), el('span', '', say)); return d; };
+  const stripInto = (box, pulled, kickoff, parts, name, proven) => {
     box.innerHTML = '';
     const c = callOf(pulled, kickoff);
-    const tag = el('span', c.cls, c.text); tag.title = c.tip;
-    box.appendChild(tag);
-    for (const p of parts.filter(Boolean)) box.appendChild(el('span', '', p));
-    if (hint && c.text === 'Early look') box.appendChild(el('span', 'hint', c.tip));
+    box.appendChild(callLine(c.cls, c.text, c.tip));
+    if (!proven) box.appendChild(callLine('badge warn', 'Not proven', `${name} picks are for paper only. On 2025 closing prices this method showed no profit there.`));
+    const meta = el('div', 'meta');
+    for (const p of parts.filter(Boolean)) meta.appendChild(el('span', '', p));
+    box.appendChild(meta);
   };
   // The gauge runs from 40% to 70%, where every leg on the board sits. The tick is the leg's break-even.
   const gaugeAt = (p) => `${Math.max(0, Math.min(1, (p - 0.4) / 0.3)) * 100}%`;
   const evenOf = (g) => (g.price == null ? bets.board.underdog_floor : g.price > 0 ? 100 / (g.price + 100) : -g.price / (100 - g.price));
-  const legRow = (g, full) => {
-    const row = el('div', 'leg' + (g.ok && g.edge > 0 ? '' : ' off')); // green is for legs that clear their break-even
-    const top = el('div', 'leg-top');
-    const who = el('div', 'who', g.player); who.appendChild(el('small', '', [g.team, g.position].filter(Boolean).join(' ')));
-    const win = el('div', 'win', pct(g.win)); win.appendChild(el('small', '', 'win')); win.title = 'Chance this leg wins';
-    top.append(who, win, el('div', 'what', g.label + (g.price != null ? ` at ${american(g.price)}` : '')));
+  const good = (g) => g.ok && g.edge > 0; // green is for picks that clear their break-even
+  const kickOf = (g) => { const x = bets.board.games.find((y) => y.game_id === g.game_id); return x ? kickLabel(x.kickoff) : ''; };
+  const legWhere = (g) => [[g.team, g.position].filter(Boolean).join(' '), g.opponent && `vs ${g.opponent}`, kickOf(g)].filter(Boolean).join(' · ');
+  const arrow = (g) => el('i', `arw ${g.side === 'under' ? 'down' : 'up'}`);
+  // "Lower 16.5 carries" as the parts a pick card shows: the number, the stat, and the two sides.
+  const sidesOf = (g) => {
+    if (g.stat === 'anytime_td') return { num: 'TD', stat: 'Anytime touchdown', sides: [['Scores', true]] };
+    const stat = g.label.replace(/^\S+\s+\S+\s+/, '');
+    const words = g.price == null ? ['Higher', 'Lower'] : ['Over', 'Under'];
+    return { num: String(g.line), stat: stat.charAt(0).toUpperCase() + stat.slice(1), sides: [[words[0], g.side === 'over'], [words[1], g.side === 'under']] };
+  };
+  const gaugeOf = (g) => {
     const gauge = el('div', 'gauge'); gauge.setAttribute('aria-hidden', 'true');
     const fill = el('span', 'fill'), tick = el('span', 'tick'); tick.style.left = gaugeAt(evenOf(g));
     gauge.append(fill, tick);
     requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = gaugeAt(g.win); }));
-    row.append(top, gauge);
-    if (!full) return row;
-    const nums = el('div', 'leg-nums');
-    const num = (k, v) => { const s = el('span', '', k + ' '); s.appendChild(el('b', '', v)); nums.appendChild(s); };
-    num('Market', pct(g.market));
-    num('Our model', g.model == null ? 'none' : pct(g.model));
-    num('Break-even', pct(evenOf(g)));
-    if (g.price == null) num('Edge', signed(g.edge, ' pts')); else num('Expected', signed(g.edge));
-    num('Sportsbooks', String(g.books));
-    row.appendChild(nums);
-    for (const f of g.flags || []) row.appendChild(el('div', 'flag', f));
+    return gauge;
+  };
+
+  // One stake for every slip, so "pays" is in dollars.
+  let stake = 10;
+  try { const s = Number(localStorage.getItem('stake')); if (s >= 1) stake = s; } catch {}
+  const money = (v) => `$${v.toLocaleString(undefined, { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  const paintStake = () => {
+    document.querySelectorAll('[data-top]').forEach((n) => { n.textContent = money(stake * Number(n.dataset.top)); });
+    document.querySelectorAll('[data-ev]').forEach((n) => { const ev = Number(n.dataset.ev); n.textContent = `${ev >= 0 ? '+' : '-'}${money(Math.abs(ev) * stake)} per entry`; });
+    document.querySelectorAll('[data-stake]').forEach((n) => { n.textContent = money(stake); });
+    document.querySelectorAll('.stake input').forEach((i) => { if (i !== document.activeElement) i.value = String(stake); });
+  };
+  const stakeBox = () => {
+    const l = el('label', 'stake', 'Stake $');
+    const i = el('input'); i.type = 'number'; i.min = '1'; i.step = '1'; i.inputMode = 'decimal'; i.value = String(stake);
+    i.addEventListener('input', () => { const v = Number(i.value); if (!(v >= 1)) return; stake = v; try { localStorage.setItem('stake', String(v)); } catch {} paintStake(); });
+    l.appendChild(i);
+    return l;
+  };
+
+  // A pick inside a slip: who, where, the pick, the chance.
+  const selRow = (g) => {
+    const row = el('div', 'sel' + (good(g) ? '' : ' off'));
+    const win = el('div', 'win', pct(g.win)); win.title = 'Chance this pick wins';
+    const what = el('div', 'what'); what.append(arrow(g), document.createTextNode(g.label + (g.price != null ? ` ${american(g.price)}` : '')));
+    row.append(el('div', 'who', g.player), win, el('div', 'meta', legWhere(g)), what);
+    return row;
+  };
+  // A pick on its own: the line big, the side to take lit, then why.
+  const propCard = (g, i) => {
+    const s = sidesOf(g), ok = good(g);
+    const c = el('article', 'prop' + (ok ? '' : ' off')); c.style.setProperty('--i', Math.min(i, 10));
+    const head = el('div', 'prop-head'); head.appendChild(el('div', 'who', g.player));
+    if (g.status) head.appendChild(el('span', 'badge warn', g.status));
+    head.appendChild(el('div', 'meta', legWhere(g)));
+    const line = el('div', 'prop-line'); line.append(el('b', '', s.num), el('span', '', s.stat));
+    const sides = el('div', 'sides');
+    for (const [word, on] of s.sides) {
+      const b = el('span', 'side' + (on ? ' on' : ''));
+      if (on && s.sides.length > 1) b.appendChild(arrow(g));
+      b.appendChild(document.createTextNode(word + (on && g.price != null ? ` ${american(g.price)}` : '')));
+      sides.appendChild(b);
+    }
+    const call = el('div', 'call'); const w = el('span'); w.append(el('b', '', pct(g.win)), document.createTextNode('to win')); w.title = 'Chance this pick wins';
+    const edge = ok ? (g.price == null ? `${signed(g.edge, ' pts')} over break-even` : `${signed(g.edge)} expected`) : g.ok ? 'Below break-even' : 'Left out';
+    call.append(w, el('span', 'edge', edge));
+    const facts = el('div', 'facts');
+    const fact = (k, v, tip) => { const d = el('div'); d.append(el('small', '', k), el('b', '', v)); d.title = tip; facts.appendChild(d); };
+    fact('Market', pct(g.market), 'What the sportsbooks say, with their cut taken out');
+    fact('Model', g.model == null ? 'none' : pct(g.model), 'What our own projection says');
+    fact('Needs', pct(evenOf(g)), 'Win chance where this pick breaks even');
+    fact('Books', String(g.books), 'Sportsbooks with a line on this');
+    c.append(head, line, sides, call, gaugeOf(g), facts);
+    for (const f of g.flags || []) c.appendChild(el('div', 'flag', f));
     if (g.reasons && g.reasons.length) {
       const d = el('details'); d.appendChild(el('summary', '', 'Why the model says so'));
       const ul = el('ul'); for (const r of g.reasons) ul.appendChild(el('li', '', r));
-      d.appendChild(ul); row.appendChild(d);
+      d.appendChild(ul); c.appendChild(d);
     }
-    return row;
+    return c;
   };
-  const tierCards = (tiers, proven) => {
-    const wrap = el('div', 'tiers');
+  const legKey = (e) => e && e.kind + '|' + e.legs.map((g) => `${g.player_id} ${g.stat} ${g.side} ${g.line}`).sort().join('|');
+  // An entry the way a bet slip shows it: what it pays on the stake, the odds of that, then the picks.
+  const slipCard = (key, title, e, i, sameAs) => {
+    const c = el('article', `slip ${key}`); c.style.setProperty('--i', i);
+    const name = el('div', 'tier-name'); name.append(el('i'), document.createTextNode(title));
+    if (!e || sameAs) { c.classList.add('none'); c.append(name, el('p', '', sameAs ? `Same entry as ${sameAs}.` : 'Nothing qualifies for this slot.')); return c; }
+    const head = el('div', 'slip-head'); head.append(name, el('span', 'kind', e.kind));
+    const pay = el('div', 'slip-pay');
+    const cash = el('div', 'cash'); const st = el('span'); st.dataset.stake = '1'; const out = el('b'); out.dataset.top = String(e.top);
+    cash.append(st, document.createTextNode(' pays'), out);
+    pay.append(el('b', 'pays', e.pays), cash);
+    const nums = el('div', 'nums');
+    const num = (k, v, tip, sub) => { const d = el('div'); d.append(el('small', '', k), el('b', '', v)); if (sub) d.appendChild(sub); d.title = tip; nums.appendChild(d); return d; };
+    num('All hit', pct(e.chance), 'Chance every pick wins');
+    if (e.cash > e.chance + 0.0005) num('Money back', pct(e.cash), 'Chance the entry pays back the stake or more');
+    const per = el('i'); per.dataset.ev = String(e.ev);
+    num('Expected', signed(e.ev), 'Average return on the stake, if the win chances are right', per).className = e.ev > 0 ? 'pos' : '';
+    const sels = el('div', 'sels'); for (const g of e.legs) sels.appendChild(selRow(g));
+    c.append(head, pay, nums, sels);
+    const foot = [e.terms, e.need, e.apart != null ? `If these picks had nothing to do with each other they would all hit ${pct(e.apart)}. Measured together: ${pct(e.chance)}.` : null].filter(Boolean);
+    if (foot.length) { const f = el('div', 'slip-foot'); for (const line of foot) f.appendChild(el('div', '', line)); c.appendChild(f); }
+    return c;
+  };
+  const slips = (tiers) => {
+    const wrap = el('div', 'slips');
     if (!tiers || tiers.why) {
-      const c = el('div', 'tier none');
+      const c = el('div', 'slip none');
       c.append(el('div', 'kind', 'No bet'), el('p', '', (tiers && tiers.why) || 'Nothing here has an edge.'));
       wrap.appendChild(c); return wrap;
     }
+    const seen = {};
     TIERS.forEach(([key, title], i) => {
-      const e = tiers[key];
-      const c = el('article', `tier ${key}`); c.style.setProperty('--i', i);
-      const side = el('div', 'tier-side');
-      const name = el('div', 'tier-name'); name.append(el('i'), document.createTextNode(title));
-      side.appendChild(name);
-      if (!e) { c.classList.add('none'); side.append(el('div', 'kind', 'None'), el('p', '', 'Nothing qualifies for this slot.')); c.appendChild(side); wrap.appendChild(c); return; }
-      side.appendChild(el('div', 'kind', e.kind));
-      const pays = el('div', 'pays'); pays.append(el('small', '', 'Pays'), document.createTextNode(e.pays));
-      const nums = el('div', 'nums');
-      const num = (k, v, tip) => { const d = el('div'); d.append(el('small', '', k), el('b', '', v)); if (tip) d.title = tip; nums.appendChild(d); };
-      num('All win', pct(e.chance), 'Chance every leg wins');
-      num('Expected', signed(e.ev), 'Average return per dollar staked, if the win chances are right');
-      if (e.cash > e.chance + 0.0005) num('Stake back or more', pct(e.cash), 'Chance the entry pays at least what it cost');
-      side.append(pays, nums);
-      if (!proven) { const b = el('span', 'badge warn', 'Not proven'); b.title = 'On 2025 closing prices this method did not show a profit at sportsbooks. Paper only.'; side.appendChild(b); }
-      const legs = el('div', 'legs'); for (const g of e.legs) legs.appendChild(legRow(g, false));
-      c.append(side, legs);
-      const foot = [e.terms, e.need, e.apart != null ? `If these legs had nothing to do with each other they would all win ${pct(e.apart)}. Measured together: ${pct(e.chance)}.` : null].filter(Boolean);
-      if (foot.length) { const f = el('div', 'tier-foot'); for (const line of foot) f.appendChild(el('div', '', line)); c.appendChild(f); }
-      wrap.appendChild(c);
+      const e = tiers[key], k = legKey(e);
+      wrap.appendChild(slipCard(key, title, e, i, k && seen[k]));
+      if (k && !seen[k]) seen[k] = title;
     });
     return wrap;
   };
+  const headWith = (label, count, ...right) => { const h = sectionHead(label, count, false); h.classList.add('ctl'); const r = el('div', 'right'); r.append(...right); h.appendChild(r); return h; };
+  const bookOf = () => ({ B: bets.board.books[book], name: BOOKS.find(([k]) => k === book)[1] });
   const betsStrip = () => {
     const b = bets.board;
     if (!b || !b.games || !b.games.length) { $('bets-strip').innerHTML = ''; return; }
     const hurt = Object.entries(b.injuries || {}).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ');
     // The badge is about the next kickoff, so the age shown is that window's lines.
     const pulled = b.window.lines_pulled || b.lines_pulled;
-    stripInto($('bets-strip'), pulled, b.window.kickoff, [`Week ${b.week}`, `Next kickoff ${kickLabel(b.window.kickoff)}`, `Its lines are ${ageText(minsOld(pulled))}`, hurt && `Injury report: ${hurt}`, b.credits_left != null && `${b.credits_left.toLocaleString()} credits left`], false); // the notes under it already say when to refresh
+    const { B, name } = bookOf();
+    stripInto($('bets-strip'), pulled, b.window.kickoff, [`Week ${b.week}`, `Next kickoff ${kickLabel(b.window.kickoff)}`, `Its lines are ${ageText(minsOld(pulled))}`, hurt && `Injury report: ${hurt}`, b.credits_left != null && `${b.credits_left.toLocaleString()} credits left`], name, !B || B.proven);
   };
+  let scope = null; // 'window' or 'week'; until picked, whichever has an entry
+  const TOP = 12;
   const renderBets = () => {
     document.querySelectorAll('.books .chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.book === book)));
     if (view !== 'betting') return;
@@ -778,23 +843,38 @@
       e.append(el('h2', '', 'No lines yet'), el('p', '', (b && b.notes && b.notes[0]) || bets.note || 'Press Refresh lines to pull the next kickoff.'));
       root.appendChild(e); return;
     }
-    const B = b.books[book], name = BOOKS.find(([k]) => k === book)[1];
+    const { B, name } = bookOf();
     betsStrip();
-    if (b.notes && b.notes.length) { const ul = el('ul', 'notes'); for (const n of b.notes) ul.appendChild(el('li', '', n)); root.appendChild(ul); }
-    root.append(sectionHead('Next kickoff', `${b.window.games} game${b.window.games === 1 ? '' : 's'} · ${kickLabel(b.window.kickoff)}`, false), tierCards(B && B.window, B && B.proven));
-    root.append(sectionHead('Whole week', `${b.games.length} games · ${B ? B.legs : 0} ${name} legs priced`, false), tierCards(B && B.week, B && B.proven));
+
+    const sc = scope || (B && B.window && !B.window.why ? 'window' : 'week');
+    const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Which games');
+    for (const [key, label] of [['window', 'Next kickoff'], ['week', 'Whole week']]) {
+      const c = el('button', 'chip small', label); c.type = 'button'; c.setAttribute('aria-pressed', String(key === sc));
+      c.addEventListener('click', () => { scope = key; renderBets(); });
+      seg.appendChild(c);
+    }
+    const about = sc === 'window' ? `${b.window.games} game${b.window.games === 1 ? '' : 's'} · ${kickLabel(b.window.kickoff)}` : `${b.games.length} games · ${B ? B.legs : 0} ${name} lines priced`;
+    root.append(headWith('Best entries', about, seg, stakeBox()), slips(B && B[sc]));
+
+    const picks = b.games.flatMap((g) => (g.books[book] ? g.books[book].legs : [])).filter(good).sort((x, y) => y.edge - x.edge);
+    root.appendChild(sectionHead('Top picks', picks.length ? `${Math.min(TOP, picks.length)} of ${picks.length} with an edge` : undefined, false));
+    if (picks.length) {
+      const grid = el('div', 'props'); picks.slice(0, TOP).forEach((g, i) => grid.appendChild(propCard(g, i)));
+      root.appendChild(grid);
+    } else root.appendChild(el('p', 'quiet-line', `No ${name} pick clears its break-even right now.`));
+
     root.appendChild(sectionHead('By game', String(b.games.length), false));
     const rows = el('div', 'rows bets');
     b.games.forEach((g, i) => {
       const row = el('div', 'row'); row.style.setProperty('--i', i);
       const part = g.books[book] || { legs: [] };
-      const good = part.legs.filter((x) => x.ok && x.edge > 0);
+      const ok = part.legs.filter(good);
       const teams = el('div', 'teams'); teams.append(document.createTextNode(nick(g.away) + ' '), el('small', '', 'at'), document.createTextNode(' ' + nick(g.home))); teams.title = `${g.away} at ${g.home}`;
-      const src = el('div', 'src' + (good.length ? '' : ' quiet'));
-      if (good.length) {
-        const more = good.length === part.legs.length && good.length >= 10 ? ' or more' : '';
-        src.append(el('b', '', `${good.length}${more} leg${good.length === 1 ? '' : 's'} with an edge`), document.createTextNode(` · best: ${good[0].player}, ${good[0].label} `), el('span', 'q', pct(good[0].win)));
-      } else src.textContent = 'No leg with an edge';
+      const src = el('div', 'src' + (ok.length ? '' : ' quiet'));
+      if (ok.length) {
+        const more = ok.length === part.legs.length && ok.length >= 10 ? ' or more' : '';
+        src.append(el('b', '', `${ok.length}${more} pick${ok.length === 1 ? '' : 's'} with an edge`), document.createTextNode(` · best: ${ok[0].player}, ${ok[0].label} `), el('span', 'q', pct(ok[0].win)));
+      } else src.textContent = 'No pick with an edge';
       const main = el('div', 'main'); main.append(teams, src);
       const acts = el('div', 'acts');
       const btn = el('button', 'btn small', 'Bet'); btn.type = 'button'; btn.setAttribute('aria-label', `Best bets for ${g.away} at ${g.home}`);
@@ -804,6 +884,13 @@
       rows.appendChild(row);
     });
     root.appendChild(rows);
+
+    if (b.notes && b.notes.length) {
+      const d = el('details', 'about'); d.appendChild(el('summary', '', 'About these numbers'));
+      const ul = el('ul', 'notes'); for (const n of b.notes) ul.appendChild(el('li', '', n));
+      d.appendChild(ul); root.appendChild(d);
+    }
+    paintStake();
   };
   // The sport board knows a game by its two teams; so does the engine's board.
   const betGame = (S, g) => {
@@ -826,18 +913,18 @@
       const open = el('button', 'btn small', 'Open Betting'); open.type = 'button'; open.addEventListener('click', () => { betDlg.close(); go('betting'); });
       e.appendChild(open); body.appendChild(e); return;
     }
-    stripInto(strip, g.lines_pulled, g.kickoff, [`Lines ${ageText(minsOld(g.lines_pulled))}`]);
-    const part = g.books[book], B = bets.board.books[book], name = BOOKS.find(([k]) => k === book)[1];
+    const part = g.books[book], { B, name } = bookOf();
+    stripInto(strip, g.lines_pulled, g.kickoff, [`Lines ${ageText(minsOld(g.lines_pulled))}`], name, !B || B.proven);
     if (!part || !part.legs.length) {
       const e = el('div', 'empty');
       e.append(el('h2', '', `Nothing from ${name}`), el('p', '', `${name} had no player lines up for this game at the last pull.`));
       body.appendChild(e); return;
     }
-    body.append(sectionHead('Best stacks in this game', undefined, false), tierCards(part.tiers, B && B.proven));
-    const good = part.legs.filter((x) => x.ok && x.edge > 0).length;
-    body.appendChild(sectionHead('Best single legs', `${good} with an edge of ${part.legs.length} shown`, false));
-    const card = el('div', 'card legs'); for (const x of part.legs) card.appendChild(legRow(x, true));
-    body.appendChild(card);
+    body.append(headWith('Best stacks in this game', undefined, stakeBox()), slips(part.tiers));
+    body.appendChild(sectionHead('Picks in this game', `${part.legs.filter(good).length} with an edge of ${part.legs.length} shown`, false));
+    const grid = el('div', 'props'); part.legs.forEach((x, i) => grid.appendChild(propCard(x, i)));
+    body.appendChild(grid);
+    paintStake();
   };
   const openBet = (find, title) => { betOpen = { find, title }; renderBet(); if (!betDlg.open) betDlg.showModal(); betDlg.scrollTop = 0; };
   betDlg.addEventListener('close', () => { betOpen = null; });
