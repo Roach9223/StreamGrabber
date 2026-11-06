@@ -79,6 +79,8 @@ That bundles Node, the app and playwright-core into `dist/StreamGrabber.exe` wit
 
 StreamGrabber does no betting math and ships with no betting data. The Betting item in the rail and the Bet button on NFL game rows only appear when a separate engine answers on this PC at `http://127.0.0.1:47823`. That engine is not part of this repo. Without it the app looks and works the way it always has.
 
+Once a game kicks off, its Bet window turns into a tracker: the picks made before kickoff, each against the box score the engine reads, marked won, lost, ahead or behind. The Betting view lists those games first.
+
 Two optional keys in `config.json` control it:
 
 ```
