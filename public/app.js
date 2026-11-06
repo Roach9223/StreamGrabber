@@ -876,11 +876,15 @@
     }
     return c;
   };
+  // A game market is a pick once the engine marks an offer at the chosen book as one.
+  const isPick = (m) => m.sides.some((s) => s.offers.some((o) => o.pick && o.book === book));
   // A game market (moneyline, spread or total): each side's fair price, then what the two sportsbooks charge for it.
-  const lineCard = (m, i) => {
-    const c = el('article', 'prop off'); c.style.setProperty('--i', Math.min(i, 10));
-    const head = el('div', 'prop-head'); head.append(el('div', 'who', m.name), el('span', 'badge off', 'Fair price'));
-    head.appendChild(el('div', 'meta', `${m.books} sportsbook${m.books === 1 ? '' : 's'} on this line`));
+  // Given the game, the card says which one it is.
+  const lineCard = (m, i, g) => {
+    const on = isPick(m);
+    const c = el('article', 'prop' + (on ? '' : ' off')); c.style.setProperty('--i', Math.min(i, 10));
+    const head = el('div', 'prop-head'); head.append(el('div', 'who', m.name), el('span', on ? 'badge ok' : 'badge off', on ? 'Pick' : 'Fair price'));
+    head.appendChild(el('div', 'meta', [g && `${nick(g.away)} at ${nick(g.home)}`, g && kickLabel(g.kickoff), `${m.books} sportsbook${m.books === 1 ? '' : 's'} on this line`].filter(Boolean).join(' · ')));
     c.appendChild(head);
     const priced = (p) => (Math.abs(p) === 100 ? 'Even' : american(p));
     for (const s of m.sides) {
@@ -891,7 +895,7 @@
       const most = Math.max(...s.offers.filter((o) => o.edge != null).map((o) => o.edge));
       for (const o of s.offers) {
         const same = o.edge != null;
-        const row = el('div', 'offer' + (same && o.edge === most ? ' best' : ''));
+        const row = el('div', 'offer' + (same && o.edge === most ? ' best' : '') + (o.pick && o.book === book ? ' pick' : ''));
         const line = same || o.line == null ? '' : `${m.market === 'spread' && o.line > 0 ? '+' : ''}${o.line} `;
         row.append(el('span', '', o.name), el('b', '', line + priced(o.price)), el('small', '', same ? signed(o.edge) : 'off line'));
         row.title = same ? `A bet here returns ${signed(o.edge)} on average, measured against the fair chance.` : `${o.name} has a different line, so its price is not compared.`;
@@ -954,6 +958,49 @@
   };
   let scope = null; // 'window' or 'week'; until picked, whichever has an entry
   const TOP = 12;
+  // Which single bets a list shows. A game line joins "All" once the engine marks it as a pick.
+  const KINDS = [['all', 'All'], ['prop', 'Props'], ['moneyline', 'Moneyline'], ['spread', 'Spread'], ['total', 'Total']];
+  let kind = 'all';
+  const kindSeg = () => {
+    const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Bet type');
+    for (const [key, label] of KINDS) {
+      const c = el('button', 'chip small', label); c.type = 'button'; c.setAttribute('aria-pressed', String(key === kind));
+      c.addEventListener('click', () => { kind = key; renderBets(); renderBet(); });
+      seg.appendChild(c);
+    }
+    return seg;
+  };
+  // The single bets for these games at the chosen book, best first: a heading with the type chips, then the cards.
+  // For one game (the Bet window) Props lists every line shown, and a game line does not repeat the matchup.
+  const bestBets = (label, games, top, oneGame) => {
+    const { name } = bookOf(), isLine = kind !== 'all' && kind !== 'prop', every = oneGame && kind === 'prop';
+    const legs = games.flatMap((g) => (g.books[book] ? g.books[book].legs : []));
+    const props = (every ? legs : legs.filter(good)).map((x) => ({ edge: x.edge, card: (i) => propCard(x, i) }));
+    const lines = book === 'underdog' ? [] : games.flatMap((g) => (g.lines ? g.lines.markets : []).filter((m) => (isLine ? m.market === kind : isPick(m))).map((m) => {
+      const mine = m.sides.flatMap((s) => s.offers.filter((o) => o.book === book && o.edge != null).map((o) => o.edge));
+      return { edge: mine.length ? Math.max(...mine) : -9, card: (i) => lineCard(m, i, oneGame ? null : g) }; // -9: no price here to compare, so it sorts last
+    }));
+    const list = isLine ? lines : kind === 'prop' ? props : [...props, ...lines];
+    if (!every) list.sort((a, b) => b.edge - a.edge);
+    const shown = list.slice(0, isLine ? list.length : top);
+    const count = !list.length ? undefined
+      : every ? `${legs.filter(good).length} with an edge of ${legs.length} shown`
+        : isLine ? (oneGame ? undefined : `${list.length} game${list.length === 1 ? '' : 's'}`)
+          : shown.length < list.length ? `${shown.length} of ${list.length} with an edge` : `${list.length} with an edge`;
+    const out = [headWith(label, count, kindSeg())];
+    if (shown.length) {
+      const grid = el('div', 'props'); shown.forEach((x, i) => grid.appendChild(x.card(i)));
+      out.push(grid);
+      if (isLine) out.push(el('p', 'quiet-line', 'Fair price is the middle of the sportsbooks with their cut taken out. The percent beside a book is what a bet there returns on average. No pick is made from these yet.'));
+    } else {
+      const here = oneGame ? 'this game' : 'these games';
+      out.push(el('p', 'quiet-line', isLine
+        ? (book === 'underdog' ? 'Underdog is a pick’em site with no game lines. Choose DraftKings or FanDuel.' : `No game lines have been pulled for ${here} yet.`)
+        : oneGame && !legs.length ? `${name} had no player lines up for this game at the last pull.`
+          : `No ${name} bet${oneGame ? ' in this game' : ''} clears its break-even right now.${oneGame ? ' Props and game lines are under the other tabs.' : ''}`));
+    }
+    return out;
+  };
   const renderBets = () => {
     document.querySelectorAll('.books .chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.book === book)));
     if (view !== 'betting') return;
@@ -1001,14 +1048,8 @@
       seg.appendChild(c);
     }
     const about = sc === 'window' ? `${b.window.games} game${b.window.games === 1 ? '' : 's'} · ${kickLabel(b.window.kickoff)}` : `${b.games.length} games · ${B ? B.legs : 0} ${name} lines priced`;
-    root.append(headWith('Best entries', about, seg, stakeBox()), slips(B && B[sc]));
-
-    const picks = b.games.flatMap((g) => (g.books[book] ? g.books[book].legs : [])).filter(good).sort((x, y) => y.edge - x.edge);
-    root.appendChild(sectionHead('Top picks', picks.length ? `${Math.min(TOP, picks.length)} of ${picks.length} with an edge` : undefined, false));
-    if (picks.length) {
-      const grid = el('div', 'props'); picks.slice(0, TOP).forEach((g, i) => grid.appendChild(propCard(g, i)));
-      root.appendChild(grid);
-    } else root.appendChild(el('p', 'quiet-line', `No ${name} pick clears its break-even right now.`));
+    root.append(...bestBets('Best bets this week', b.games, TOP, false));
+    root.append(headWith('Best parlays', about, seg, stakeBox()), slips(B && B[sc]));
 
     root.appendChild(sectionHead('By game', String(b.games.length), false));
     const rows = el('div', 'rows bets');
@@ -1100,20 +1141,8 @@
     const part = g.books[book], { B, name } = bookOf();
     const sc = g.scratches, outs = sc && sc.out ? sc.out.length : 0;
     stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today')], name, !B || B.proven);
-    if (g.lines && g.lines.markets.length) {
-      body.appendChild(sectionHead('Game lines', `Prices ${ageText(minsOld(g.lines.pulled))}`, false));
-      const grid = el('div', 'props'); g.lines.markets.forEach((m, i) => grid.appendChild(lineCard(m, i)));
-      body.append(grid, el('p', 'quiet-line', 'Fair price is the middle of the sportsbooks with their cut taken out. The percent beside a book is what a bet there returns on average. No pick is made from these yet.'));
-    }
-    if (!part || !part.legs.length) {
-      const e = el('div', 'empty');
-      e.append(el('h2', '', `Nothing from ${name}`), el('p', '', `${name} had no player lines up for this game at the last pull.`));
-      body.appendChild(e); return;
-    }
-    body.append(headWith('Best stacks in this game', undefined, stakeBox()), slips(part.tiers));
-    body.appendChild(sectionHead('Picks in this game', `${part.legs.filter(good).length} with an edge of ${part.legs.length} shown`, false));
-    const grid = el('div', 'props'); part.legs.forEach((x, i) => grid.appendChild(propCard(x, i)));
-    body.appendChild(grid);
+    body.append(...bestBets('Best bets for this game', [g], Infinity, true));
+    if (part && part.legs.length) body.append(headWith('Best parlays in this game', undefined, stakeBox()), slips(part.tiers));
     paintStake();
   };
   const openBet = (find, live, title) => { betOpen = { find, live, title }; $('bet-body').dataset.game = ''; renderBet(); if (!betDlg.open) betDlg.showModal(); betDlg.scrollTop = 0; loadLive(); };

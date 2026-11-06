@@ -326,6 +326,7 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .offer small { font-size: 12px; color: var(--faint); text-align: right; }
 .offer.best { background: rgba(233, 237, 242, .14); color: var(--text); }
 .offer.best small { color: var(--muted); }
+.offer.pick, .offer.pick small { background: rgba(61, 245, 140, .1); color: var(--go); }
 .prop details, .about { font: 400 12px/1.5 var(--mono); color: var(--muted); }
 .prop summary, .about summary { cursor: pointer; width: fit-content; border-radius: 4px; }
 .prop summary:hover, .about summary:hover { color: var(--text); }
