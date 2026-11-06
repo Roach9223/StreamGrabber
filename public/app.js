@@ -793,6 +793,13 @@
   const done = (lv) => ['won', 'lost', 'push', 'none'].includes(lv.state);
   const haveText = (g) => {
     const lv = g.live;
+    if (g.kind === 'game') { // a moneyline, spread or total: the score, not a player's stat
+      if (lv.have == null) return '';
+      if (g.stat === 'total') return `${lv.have} points ${done(lv) ? 'at the end' : 'so far'}`;
+      const by = Math.abs(lv.have), team = nick(g.label.replace(/ to win$| [+-][\d.]+$/, ''));
+      if (!by) return done(lv) ? `${team} tied` : 'Tied';
+      return done(lv) ? `${team} ${lv.have > 0 ? 'won' : 'lost'} by ${by}` : `${team} ${lv.have > 0 ? 'up' : 'down'} ${by}`;
+    }
     if (lv.have == null) return 'Nothing in the box score';
     if (g.stat === 'anytime_td') return lv.have >= 1 ? 'Scored' : 'No touchdown yet';
     return `${fmt(lv.have)} ${lv.pace == null && done(lv) ? 'at the end' : 'so far'}`;
@@ -837,7 +844,8 @@
   const selRow = (g) => {
     const row = el('div', 'sel' + (good(g) ? '' : ' off'));
     const win = el('div', 'win', pct(g.win)); win.title = 'Chance this pick wins';
-    const what = el('div', 'what'); what.append(arrow(g), document.createTextNode(g.label + (g.price != null ? ` ${american(g.price)}` : '')));
+    const what = el('div', 'what'); what.appendChild(document.createTextNode(g.label + (g.price != null ? ` ${american(g.price)}` : '')));
+    if (!(g.kind === 'game' && g.stat !== 'total')) what.prepend(arrow(g)); // a team to cover or win has no up or down
     row.append(el('div', 'who', g.player), win, el('div', 'meta', legWhere(g)), what);
     if (g.live) { const n = el('div', 'now-line'); n.append(stateBadge(g.live), document.createTextNode([haveText(g), paceText(g)].filter(Boolean).join(' · '))); row.appendChild(n); }
     return row;
