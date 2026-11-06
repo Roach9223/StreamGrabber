@@ -1131,7 +1131,9 @@
   const lastName = (name) => name.split(' ').filter((w) => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(w)).pop();
   const pickChip = (g, short) => {
     const c = el('span', 'pk' + (good(g) ? '' : ' off'));
-    c.append(el('b', '', short && g.kind !== 'game' ? lastName(g.player) : g.player), el('span', '', g.label + (g.price != null ? ` ${american(g.price)}` : '')), el('em', '', pct(g.win)));
+    // The name and the pick share one block of text, so a tight chip wraps it and the chance stays on the right.
+    const t = el('span', 't'); t.append(el('b', '', short && g.kind !== 'game' ? lastName(g.player) : g.player), document.createTextNode(' '), el('span', '', g.label + (g.price != null ? ` ${american(g.price)}` : '')));
+    c.append(t, el('em', '', pct(g.win)));
     c.title = [g.player, legWhere(g)].filter(Boolean).join(' · ');
     return c;
   };
@@ -1145,7 +1147,7 @@
     const big = el('b', 'big', pct(e.chance)); big.title = 'Built from each pick\'s win chance. Picks from one game are measured together.';
     lead.append(big, el('small', '', 'chance every pick wins'));
     const mid = el('div', 'mid'); mid.appendChild(el('div', 'kind', e.kind));
-    const picks = el('div', 'pks' + (e.legs.length > 2 ? ' many' : '')); for (const g of e.legs) picks.appendChild(pickChip(g, e.legs.length > 2));
+    const picks = el('div', 'pks'); for (const g of e.legs) picks.appendChild(pickChip(g, e.legs.length > 2));
     mid.appendChild(picks);
     if (e.because) mid.appendChild(whyLine('Why', e.because));
     if (e.against) mid.appendChild(whyLine('Why not', e.against, true));
@@ -1270,9 +1272,11 @@
     const root = $('bets'), strip = $('bets-strip'); root.innerHTML = ''; strip.innerHTML = '';
     const b = bets.board;
     const on = (bets.live && bets.live.games) || [];
+    // The page is columns: one on a narrow window, side by side on a wide one. Each measures its own width.
+    const col = (name) => { const c = el('div', `bcol ${name}`); root.appendChild(c); return c; };
     if (on.length) {
-      const ht = bets.live.halftime;
-      root.appendChild(sectionHead('In play and finished', ht ? `Halftime test ${ht.on ? 'on' : 'off'} · ${ht.games} game${ht.games === 1 ? '' : 's'} recorded` : String(on.length), on.some((g) => g.live && g.live.state === 'in')));
+      const ht = bets.live.halftime, top = col('top');
+      top.appendChild(sectionHead('In play and finished', ht ? `Halftime test ${ht.on ? 'on' : 'off'} · ${ht.games} game${ht.games === 1 ? '' : 's'} recorded` : String(on.length), on.some((g) => g.live && g.live.state === 'in')));
       const rows = el('div', 'rows bets');
       on.forEach((g, i) => {
         const row = el('div', 'row'); row.style.setProperty('--i', i);
@@ -1293,12 +1297,12 @@
         row.append(when, main, acts);
         rows.appendChild(row);
       });
-      root.appendChild(rows);
+      top.appendChild(rows);
     }
     if (!b || !b.games || !b.games.length) {
-      const e = el('div', 'empty');
+      const e = el('div', 'empty'), end = col('end');
       e.append(el('h2', '', 'No lines yet'), el('p', '', (b && b.notes && b.notes[0]) || bets.note || 'Press Refresh lines to pull the next kickoff.'));
-      root.appendChild(e); root.append(...recordNodes()); return;
+      end.appendChild(e); end.append(...recordNodes()); return;
     }
     const { B, name } = bookOf();
     betsStrip();
@@ -1311,11 +1315,12 @@
       seg.appendChild(c);
     }
     const about = sc === 'window' ? `${b.window.games} game${b.window.games === 1 ? '' : 's'} · ${kickLabel(b.window.kickoff)}` : `${b.games.length} games · ${B ? B.legs : 0} ${name} lines priced`;
-    root.append(...trackNodes());
-    root.append(headWith(sc === 'window' ? 'Next kickoff\'s card' : 'This week\'s card', about, seg, stakeBox(), bankrollBox()), weekCard(B && B[sc]));
-    root.append(...rankedPicks(sc === 'window' ? 'Best picks this week' : 'The picks behind it', b.games));
+    const colA = col('a'), colB = col('b'), colC = col('c'), colEnd = col('end');
+    colA.append(...trackNodes());
+    colA.append(headWith(sc === 'window' ? 'Next kickoff\'s card' : 'This week\'s card', about, seg, stakeBox(), bankrollBox()), weekCard(B && B[sc]));
+    colB.append(...rankedPicks(sc === 'window' ? 'Best picks this week' : 'The picks behind it', b.games));
 
-    root.appendChild(sectionHead('By game', String(b.games.length), false));
+    colC.appendChild(sectionHead('By game', String(b.games.length), false));
     const rows = el('div', 'rows bets');
     b.games.forEach((g, i) => {
       const row = el('div', 'row'); row.style.setProperty('--i', i);
@@ -1336,13 +1341,13 @@
       row.append(when, main, acts);
       rows.appendChild(row);
     });
-    root.appendChild(rows);
-    root.append(...recordNodes());
+    colC.appendChild(rows);
+    colEnd.append(...recordNodes());
 
     if (b.notes && b.notes.length) {
       const d = el('details', 'about'); d.appendChild(el('summary', '', 'About these numbers'));
       const ul = el('ul', 'notes'); for (const n of b.notes) ul.appendChild(el('li', '', n));
-      d.appendChild(ul); root.appendChild(d);
+      d.appendChild(ul); colEnd.appendChild(d);
     }
     paintStake();
   };

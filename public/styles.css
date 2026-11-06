@@ -253,13 +253,14 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .props + .quiet-line { margin-top: 12px; }
 
 /* Right now: one sentence on whether there is anything to bet, and when the next final call is. */
-.verdict { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); animation: tier-in 340ms var(--ease) both; }
+.verdict { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; align-items: center; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); animation: tier-in 340ms var(--ease) both; }
 .verdict h2 { margin: 8px 0 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .verdict p { margin: 4px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 70ch; }
+.verdict > div { flex: 1 1 380px; min-width: 0; }
+.verdict > .badge { flex: none; max-width: 100%; white-space: normal; line-height: 1.4; }
 /* Track record: what the method has done against real lines. */
-.track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
-.track > div { padding: 14px 16px; border-left: 1px solid var(--line); animation: tier-in 340ms var(--ease) both; animation-delay: calc(var(--i, 0) * 50ms); }
-.track > div:first-child { border-left: 0; }
+.track { display: flex; flex-wrap: wrap; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+.track > div { flex: 1 1 200px; min-width: 0; padding: 14px 16px; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); animation: tier-in 340ms var(--ease) both; animation-delay: calc(var(--i, 0) * 50ms); }
 .track b { display: block; font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
 .track span { display: block; margin-top: 8px; font-size: 13px; }
 .track small { display: block; margin-top: 2px; font: 400 11px/1.4 var(--mono); color: var(--faint); }
@@ -274,26 +275,24 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .dec .lead small { display: block; margin-top: 8px; font: 400 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
 .dec .kind { font: 500 12px/1 var(--mono); color: var(--muted); }
 .dec .need { margin: 6px 0 0; font: 400 12px/1.5 var(--mono); color: var(--faint); }
-.pks { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-.pks.many { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pk { display: inline-flex; gap: 8px; align-items: baseline; padding: 6px 9px; border-radius: var(--r-ctl); background: rgba(61, 245, 140, .08); font-size: 13px; line-height: 1.3; min-width: 0; }
-.pk b { font-weight: 700; }
-.pk em { font: 500 12px/1 var(--mono); font-style: normal; color: var(--go); font-variant-numeric: tabular-nums; }
+.pks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 6px; margin: 10px 0; }
+.pk { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; padding: 6px 9px; border-radius: var(--r-ctl); background: rgba(61, 245, 140, .08); font-size: 13px; line-height: 1.3; min-width: 0; }
+.pk b { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.pk .t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pk em { flex: none; font: 500 12px/1 var(--mono); font-style: normal; color: var(--go); font-variant-numeric: tabular-nums; }
 .pk .arw { align-self: center; }
 .pk.off { background: rgba(233, 237, 242, .06); }
 .pk.off em { color: var(--muted); }
-.pks.many .pk { font-size: 12px; }
-.pks.many .pk span { flex: 1; min-width: 0; }
 .why { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 80ch; }
 .why b { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-right: 8px; }
 .why.not b { color: var(--warn); }
-.pay { display: grid; gap: 6px; align-content: start; justify-items: end; text-align: right; }
+.pay { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; justify-items: end; text-align: right; min-width: 0; }
 .pay .x { font: 500 20px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .pay .cash { font: 400 12px/1.4 var(--mono); color: var(--muted); }
 .pay .cash b { color: var(--go); font-weight: 500; }
 .pay .cash i { font-style: normal; }
-.tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-top: 4px; }
-.tag { font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: var(--r-badge); border: 1px solid var(--line-2); color: var(--muted); white-space: nowrap; }
+.tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-top: 4px; min-width: 0; max-width: 100%; }
+.tag { font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: var(--r-badge); border: 1px solid var(--line-2); color: var(--muted); line-height: 1.3; min-width: 0; }
 .tag.held { color: var(--go); border-color: rgba(61, 245, 140, .35); }
 .tag.unproven, .tag.paper { color: var(--warn); border-color: rgba(255, 200, 87, .35); }
 /* The picks behind the card, best first. A pick opens to the model's reasons and its game's brief. */
@@ -305,7 +304,7 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .rk-who small { display: block; margin-top: 2px; font: 400 11px/1.4 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
 .rk-who .badge { display: inline-block; margin: 6px 6px 0 0; }
 .rk-who { min-width: 0; }
-.rk-who .pk { margin-top: 8px; max-width: 100%; }
+.rk-who .pk { display: inline-flex; margin-top: 8px; max-width: 100%; }
 .rk .pct { text-align: right; }
 .rk .pct b { display: block; font: 500 16px/1.1 var(--mono); color: var(--go); font-variant-numeric: tabular-nums; }
 .rk .pct small { display: block; margin-top: 4px; font: 400 11px/1.3 var(--mono); color: var(--faint); }
@@ -314,10 +313,10 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .more { font: 500 12px/1 var(--mono); color: var(--text); background: none; border: 1px solid var(--line-2); border-radius: var(--r-ctl); padding: 6px 10px; cursor: pointer; transition: background var(--dur), border-color var(--dur); }
 .more:hover { border-color: var(--muted); }
 .more[aria-expanded="true"] { background: rgba(233, 237, 242, .08); }
-.rk-open { display: grid; gap: 10px; padding: 0 16px 16px 52px; animation: tier-in 300ms var(--ease) both; }
+.rk-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0 16px 16px 52px; animation: tier-in 300ms var(--ease) both; }
 .rk-open ul { margin: 0; padding-left: 18px; font: 400 12px/1.6 var(--mono); color: var(--muted); }
 /* The pregame brief: built from the season's games and the lines, and labelled as context. */
-.brief { display: grid; gap: 12px; padding: 14px 16px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.brief { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 16px; background: var(--well); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 .brief-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .brief-top .eyebrow { color: var(--text); line-height: 1.4; }
 .brief dl { margin: 0; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px 16px; }
@@ -329,23 +328,6 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .brief .note { margin: 0; font: 400 12px/1.5 var(--mono); color: var(--faint); max-width: 90ch; }
 #bet-body > .brief { margin-top: 16px; animation: tier-in 340ms var(--ease) both; }
 #bet-body.still > .brief { animation: none; }
-@media (max-width: 900px) {
-  .verdict { grid-template-columns: 1fr; justify-items: start; }
-  .track { grid-auto-flow: row; }
-  .track > div { border-left: 0; border-top: 1px solid var(--line); }
-  .track > div:first-child { border-top: 0; }
-  .dec, .dec.none { grid-template-columns: 1fr; gap: 12px; }
-  .pay { justify-items: start; text-align: left; }
-  .tags { justify-content: flex-start; }
-  .pks, .pks.many { display: grid; grid-template-columns: 1fr; }
-  .pks .pk span { flex: 1; min-width: 0; }
-  .rk { grid-template-columns: 22px minmax(0, 1fr) 96px; }
-  .rk .whys { grid-column: 2 / -1; grid-row: 2; }
-  .rk .pct { grid-column: 3; grid-row: 1; }
-  .rk-open { padding: 0 12px 12px; }
-  .brief dl { grid-template-columns: 1fr; gap: 2px 0; }
-  .brief dd { margin-bottom: 8px; }
-}
 @media (prefers-reduced-motion: reduce) { .verdict, .track > div, .dec, .rk, .rk-open, #bet-body > .brief { animation: none; } }
 
 /* Entry slips: the chance every pick wins, what it pays on the stake, then the picks. */
@@ -459,13 +441,6 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .rec tbody tr:first-child > * { padding-top: 8px; }
 .rec .up { color: var(--go); }
 .rec .dn { color: var(--live); }
-@media (max-width: 520px) {
-  .rec .wide { display: none; }
-  .rec th, .rec td { padding: 8px 6px; }
-  .rec tbody th { white-space: normal; }
-  .rec thead th[data-short] { font-size: 0; }
-  .rec thead th[data-short]::before { content: attr(data-short); font-size: 12px; }
-}
 
 /* Live: the score, then each pick against the box score. */
 .badge.bad { color: var(--live); background: rgba(255, 77, 77, .12); }
@@ -496,6 +471,59 @@ dialog#bet[open]::backdrop { animation: fade-in 240ms ease-out both; }
 .bet-head h2 { margin-top: 8px; }
 dialog#bet .mode { padding-top: 0; }
 @media (prefers-reduced-motion: reduce) { .slip, .prop, .out, dialog#bet[open], dialog#bet[open]::backdrop { animation: none; } .gauge .fill, .meter .fill { transition: none; } }
+
+/* Sizes follow the box, not the window. The page column is the window less the rail and the dock, so the page,
+   each of its columns and each brief measure their own width, and the rows inside lay out from that. */
+#view-betting { container-type: inline-size; }
+#view-betting, dialog#bet { overflow-wrap: break-word; }
+.strip { max-width: 1100px; }
+#bets { display: grid; grid-template-columns: minmax(0, 1fr); }
+.bcol { container-type: inline-size; min-width: 0; }
+.rec-wrap { max-width: 1100px; }
+/* A wide window puts the games beside the card, and a very wide one gives the picks their own column. */
+@container (min-width: 1340px) {
+  #bets { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: 32px; grid-template-areas: "top top" "a c" "b c" "end end"; }
+  .bcol.top { grid-area: top; } .bcol.a { grid-area: a; } .bcol.b { grid-area: b; } .bcol.c { grid-area: c; } .bcol.end { grid-area: end; }
+}
+@container (min-width: 2300px) {
+  #bets { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); grid-template-rows: auto auto auto; grid-template-areas: "top top top" "a b c" "end end end"; }
+}
+/* A parlay under 880px: the price drops under the picks as one wrapping line. Under 560px everything stacks. */
+@container (max-width: 880px) {
+  .dec { grid-template-columns: 150px minmax(0, 1fr); gap: 12px 18px; }
+  .pay { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; text-align: left; padding-top: 12px; border-top: 1px solid var(--line); }
+  .tags { justify-content: flex-start; margin-top: 0; }
+}
+@container (max-width: 560px) {
+  .dec, .dec.none { grid-template-columns: minmax(0, 1fr); }
+  .pay { grid-column: 1; }
+  .rk-open { padding: 0 12px 12px; }
+  /* A game row: kickoff and its clock on one line, then the game with its button. */
+  .rows.bets .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .rows.bets .row .when { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 12px; }
+  .rows.bets .row .when .fc { margin-top: 0; }
+}
+/* A ranked pick under 820px: the reasons go under the name, full width. */
+@container (max-width: 820px) {
+  .rk { grid-template-columns: 22px minmax(0, 1fr) 110px; }
+  .rk .whys { grid-column: 2 / -1; grid-row: 2; }
+  .rk .pct { grid-column: 3; grid-row: 1; }
+}
+/* A brief under 560px: each label sits over its lines. */
+@container (max-width: 560px) {
+  .brief dl { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .brief dd { margin-bottom: 8px; }
+}
+/* The record under 720px keeps the five columns that carry the result, and under 560px shortens their headings. */
+@container (max-width: 720px) { .rec .wide { display: none; } }
+@container (max-width: 560px) {
+  .rec th, .rec td { padding: 8px 6px; }
+  .rec tbody th { white-space: normal; }
+  .rec thead th[data-short] { font-size: 0; }
+  .rec thead th[data-short]::before { content: attr(data-short); font-size: 12px; }
+}
+/* A game's line in the list wraps instead of being cut off. */
+.rows.bets .row .teams, .rows.bets .row .src { white-space: normal; }
 
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 8px); opacity: 0; pointer-events: none; padding: 10px 14px; border-radius: var(--r-ctl); background: var(--text); color: var(--bg); font-weight: 700; font-size: 13px; transition: opacity var(--dur), transform var(--dur); z-index: 5; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
