@@ -876,6 +876,31 @@
     }
     return c;
   };
+  // A game market (moneyline, spread or total): each side's fair price, then what the two sportsbooks charge for it.
+  const lineCard = (m, i) => {
+    const c = el('article', 'prop off'); c.style.setProperty('--i', Math.min(i, 10));
+    const head = el('div', 'prop-head'); head.append(el('div', 'who', m.name), el('span', 'badge off', 'Fair price'));
+    head.appendChild(el('div', 'meta', `${m.books} sportsbook${m.books === 1 ? '' : 's'} on this line`));
+    c.appendChild(head);
+    const priced = (p) => (Math.abs(p) === 100 ? 'Even' : american(p));
+    for (const s of m.sides) {
+      const box = el('div', 'lside');
+      const top = el('div', 'lside-top'); top.append(el('b', '', s.label), el('span', '', `${pct(s.fair_p)} · fair ${priced(s.fair)}`));
+      top.lastChild.title = 'The chance and price with the books’ cut taken out';
+      box.appendChild(top);
+      const most = Math.max(...s.offers.filter((o) => o.edge != null).map((o) => o.edge));
+      for (const o of s.offers) {
+        const same = o.edge != null;
+        const row = el('div', 'offer' + (same && o.edge === most ? ' best' : ''));
+        const line = same || o.line == null ? '' : `${m.market === 'spread' && o.line > 0 ? '+' : ''}${o.line} `;
+        row.append(el('span', '', o.name), el('b', '', line + priced(o.price)), el('small', '', same ? signed(o.edge) : 'off line'));
+        row.title = same ? `A bet here returns ${signed(o.edge)} on average, measured against the fair chance.` : `${o.name} has a different line, so its price is not compared.`;
+        box.appendChild(row);
+      }
+      c.appendChild(box);
+    }
+    return c;
+  };
   const legKey = (e) => e && e.kind + '|' + e.legs.map((g) => `${g.player_id} ${g.stat} ${g.side} ${g.line}`).sort().join('|');
   // An entry the way a bet slip shows it: what it pays on the stake, the odds of that, then the picks.
   const slipCard = (key, title, e, i, sameAs) => {
@@ -925,7 +950,7 @@
     // The badge is about the next kickoff, so the age shown is that window's lines.
     const pulled = b.window.lines_pulled || b.lines_pulled;
     const { B, name } = bookOf();
-    stripInto($('bets-strip'), b.games[0], [`Week ${b.week}`, `Next kickoff ${kickLabel(b.window.kickoff)}`, `Its lines are ${ageText(minsOld(pulled))}`, hurt && `Injury report: ${hurt}`, b.credits_left != null && `${b.credits_left.toLocaleString()} credits left`], name, !B || B.proven);
+    stripInto($('bets-strip'), b.games[0], [`Week ${b.week}`, `Next kickoff ${kickLabel(b.window.kickoff)}`, `Its lines are ${ageText(minsOld(pulled))}`, hurt && `Injury report: ${hurt}`, b.credits_left != null && `${b.credits_left.toLocaleString()} credits left${b.credits_week ? `, about ${b.credits_week} used in a full week` : ''}`], name, !B || B.proven);
   };
   let scope = null; // 'window' or 'week'; until picked, whichever has an entry
   const TOP = 12;
@@ -1075,6 +1100,11 @@
     const part = g.books[book], { B, name } = bookOf();
     const sc = g.scratches, outs = sc && sc.out ? sc.out.length : 0;
     stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today')], name, !B || B.proven);
+    if (g.lines && g.lines.markets.length) {
+      body.appendChild(sectionHead('Game lines', `Prices ${ageText(minsOld(g.lines.pulled))}`, false));
+      const grid = el('div', 'props'); g.lines.markets.forEach((m, i) => grid.appendChild(lineCard(m, i)));
+      body.append(grid, el('p', 'quiet-line', 'Fair price is the middle of the sportsbooks with their cut taken out. The percent beside a book is what a bet there returns on average. No pick is made from these yet.'));
+    }
     if (!part || !part.legs.length) {
       const e = el('div', 'empty');
       e.append(el('h2', '', `Nothing from ${name}`), el('p', '', `${name} had no player lines up for this game at the last pull.`));
