@@ -44,6 +44,8 @@ async function health(cfg) {
   return r.status === 200 && r.body && r.body.ok ? { up: true, ...r.body } : { up: false };
 }
 const board = (cfg) => call(cfg, '/api/board');
+// Games that have kicked off, each pre-game pick against the box score. The engine may ask a scoreboard first.
+const live = (cfg) => call(cfg, '/api/live', { timeout: 20000 });
 const SCOPES = new Set(['next', 'all', 'board']);
 // A pull for every game plus a rebuild can take a couple of minutes.
 const refresh = (cfg, scope) => (SCOPES.has(scope)
@@ -68,4 +70,4 @@ function stop() {
   child = null;
 }
 
-module.exports = { base, health, board, refresh, start, stop };
+module.exports = { base, health, board, live, refresh, start, stop };
