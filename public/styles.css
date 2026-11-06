@@ -233,6 +233,13 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .strip:empty { display: none; }
 .call-line { display: flex; align-items: baseline; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .call-line .badge { flex: none; }
+/* The final call clock. In a row it is one quiet line under the kickoff time. */
+.fc-tag { font-variant-numeric: tabular-nums; }
+.row .when .fc { display: block; margin-top: 6px; font: 400 11px/1.2 var(--mono); white-space: nowrap; }
+.tone.ok { color: var(--go); } .tone.warn { color: var(--warn); } .tone.bad { color: var(--live); } .tone.off { color: var(--faint); }
+@keyframes landed { 0% { transform: scale(.94); opacity: .2; } 55% { transform: scale(1.04); opacity: 1; } 100% { transform: none; } }
+[data-fc].landed .fc-tag { display: inline-block; animation: landed 600ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { [data-fc].landed .fc-tag { animation: none; } }
 .strip .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 12px/1.4 var(--mono); color: var(--faint); }
 #bets-status:empty { display: none; }
 #bets-status { padding-top: 10px; }
@@ -314,7 +321,7 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .prop details ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 2px; }
 .about { margin-top: 24px; }
 .notes { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; color: var(--faint); max-width: 90ch; }
-.rows.bets .row { grid-template-columns: 104px minmax(0, 1fr) auto; }
+.rows.bets .row { grid-template-columns: 148px minmax(0, 1fr) auto; }
 
 /* Live: the score, then each pick against the box score. */
 .badge.bad { color: var(--live); background: rgba(255, 77, 77, .12); }
@@ -369,4 +376,8 @@ dialog#bet .mode { padding-top: 0; }
 @media (max-width: 520px) {
   .row, .rows.bets .row { grid-template-columns: auto minmax(0, 1fr); }
   .row .acts { grid-column: 1 / -1; justify-content: flex-start; }
+  /* Kickoff and the final call clock share one line above the teams. */
+  .rows.bets .row { grid-template-columns: minmax(0, 1fr); }
+  .rows.bets .row .when { display: flex; align-items: baseline; gap: 12px; }
+  .rows.bets .row .when .fc { margin-top: 0; }
 }

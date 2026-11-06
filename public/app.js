@@ -698,12 +698,60 @@
     if (minsOld(pulled) <= 30 && toKick <= 3600000) return { cls: 'badge ok', text: 'Final call', tip: 'Fresh lines, close to kickoff. This is the window the 2025 test was run on.' };
     return { cls: 'badge warn', text: 'Early look', tip: 'Not a bet yet. Refresh inside the last hour before kickoff. Earlier than that, the 2025 test found no edge.' };
   };
+  // The engine buys fresh lines half an hour before each kickoff and locks the picks. This is where that stands for one game.
+  const span = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); if (s < 120) return `${s} s`; const m = Math.round(s / 60); return m < 120 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} d`; };
+  const DUE_FOR = 6 * 60000; // the pull and the rebuild take a minute or two; after this it did not happen
+  const finalClock = (g) => {
+    const c = callOf(g.lines_pulled, g.kickoff);
+    if (c.text === 'Final call') return { ...c, tip: `Lines pulled at ${new Date(g.lines_pulled).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}. Fresh until kickoff. This is the window the 2025 test was run on.` };
+    if (c.text !== 'Early look' || !g.final_call_at) return c;
+    if (!bets.board || bets.board.final_auto === false) return { ...c, tip: 'Automatic final call is off. Refresh inside the last hour before kickoff.' };
+    const left = Date.parse(g.final_call_at) - Date.now();
+    if (g.final_call_error) return { cls: 'badge bad', text: 'Final call missed', tip: `${g.final_call_error}. Press Refresh lines.` };
+    if (left > 0) return { cls: 'badge warn', text: `Final call in ${span(left)}`, tip: 'Not a bet yet. Fresh lines are bought 30 minutes before kickoff and the picks are locked then. Earlier than that, the 2025 test found no edge.', due: left < 60000, far: left > 3600000 };
+    if (left > -DUE_FOR) return { cls: 'badge warn', text: 'Final call due', tip: 'Buying fresh lines now.', due: true };
+    return { cls: 'badge bad', text: 'Final call missed', tip: 'The app was not open in time. Press Refresh lines.' };
+  };
+  // A clock is any node with data-fc: a tag, and a sentence where there is room for one.
+  const landed = new Map(); // game to the last tag shown, so the change to Final call can be seen
+  const setClock = (node, g) => {
+    const c = finalClock(g), tag = node.querySelector('.fc-tag'), say = node.querySelector('.fc-say');
+    const cls = `fc-tag ${node.dataset.fc === 'row' ? (c.far ? 'tone off' : c.cls.replace('badge', 'tone')) : c.cls}`; // a row stays quiet until the last hour
+    if (tag.textContent !== c.text) tag.textContent = c.text;
+    if (tag.className !== cls) tag.className = cls;
+    if (say && say.textContent !== c.tip) say.textContent = c.tip;
+    const was = landed.get(g.game_id);
+    if (c.text === 'Final call' && was && was !== 'Final call') { node.classList.remove('landed'); void node.offsetWidth; node.classList.add('landed'); }
+    return c;
+  };
+  const clockNode = (g, kind) => {
+    const d = el(kind === 'row' ? 'small' : 'div', kind === 'row' ? 'fc' : 'call-line');
+    d.dataset.fc = kind; d.dataset.game = g.game_id;
+    d.appendChild(el('span', 'fc-tag'));
+    if (kind !== 'row') d.appendChild(el('span', 'fc-say'));
+    setClock(d, g);
+    return d;
+  };
+  let clockAsk = 0;
+  const paintClocks = () => {
+    const games = (bets.board && bets.board.games) || [];
+    let due = false;
+    const now = new Map();
+    for (const n of document.querySelectorAll('[data-fc]')) {
+      const g = games.find((x) => x.game_id === n.dataset.game);
+      if (!g) continue;
+      const c = setClock(n, g);
+      now.set(g.game_id, c.text); due = due || !!c.due;
+    }
+    for (const [id, text] of now) landed.set(id, text);
+    // While a final call is being made, ask for the new board more often than every 20 seconds.
+    if (due && Date.now() - clockAsk > 5000) { clockAsk = Date.now(); checkBets(); }
+  };
   // The call first, in a sentence, then the facts it rests on.
   const callLine = (cls, tag, say) => { const d = el('div', 'call-line'); d.append(el('span', cls, tag), el('span', '', say)); return d; };
-  const stripInto = (box, pulled, kickoff, parts, name, proven) => {
+  const stripInto = (box, game, parts, name, proven) => {
     box.innerHTML = '';
-    const c = callOf(pulled, kickoff);
-    box.appendChild(callLine(c.cls, c.text, c.tip));
+    box.appendChild(clockNode(game, 'line'));
     if (!proven) box.appendChild(callLine('badge warn', 'Not proven', `${name} picks are for paper only. On 2025 closing prices this method showed no profit there.`));
     const meta = el('div', 'meta');
     for (const p of parts.filter(Boolean)) meta.appendChild(el('span', '', p));
@@ -877,7 +925,7 @@
     // The badge is about the next kickoff, so the age shown is that window's lines.
     const pulled = b.window.lines_pulled || b.lines_pulled;
     const { B, name } = bookOf();
-    stripInto($('bets-strip'), pulled, b.window.kickoff, [`Week ${b.week}`, `Next kickoff ${kickLabel(b.window.kickoff)}`, `Its lines are ${ageText(minsOld(pulled))}`, hurt && `Injury report: ${hurt}`, b.credits_left != null && `${b.credits_left.toLocaleString()} credits left`], name, !B || B.proven);
+    stripInto($('bets-strip'), b.games[0], [`Week ${b.week}`, `Next kickoff ${kickLabel(b.window.kickoff)}`, `Its lines are ${ageText(minsOld(pulled))}`, hurt && `Injury report: ${hurt}`, b.credits_left != null && `${b.credits_left.toLocaleString()} credits left`], name, !B || B.proven);
   };
   let scope = null; // 'window' or 'week'; until picked, whichever has an entry
   const TOP = 12;
@@ -954,7 +1002,8 @@
       const btn = el('button', 'btn small', 'Bet'); btn.type = 'button'; btn.setAttribute('aria-label', `Best bets for ${g.away} at ${g.home}`);
       btn.addEventListener('click', () => openBet(() => (bets.board ? bets.board.games.find((x) => x.game_id === g.game_id) : null) || null, () => null, `${g.away} at ${g.home}`));
       acts.appendChild(btn);
-      row.append(el('div', 'when', kickLabel(g.kickoff)), main, acts);
+      const when = el('div', 'when', kickLabel(g.kickoff)); when.appendChild(clockNode(g, 'row'));
+      row.append(when, main, acts);
       rows.appendChild(row);
     });
     root.appendChild(rows);
@@ -1024,7 +1073,8 @@
       e.appendChild(open); body.appendChild(e); return;
     }
     const part = g.books[book], { B, name } = bookOf();
-    stripInto(strip, g.lines_pulled, g.kickoff, [`Lines ${ageText(minsOld(g.lines_pulled))}`], name, !B || B.proven);
+    const sc = g.scratches, outs = sc && sc.out ? sc.out.length : 0;
+    stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today')], name, !B || B.proven);
     if (!part || !part.legs.length) {
       const e = el('div', 'empty');
       e.append(el('h2', '', `Nothing from ${name}`), el('p', '', `${name} had no player lines up for this game at the last pull.`));
@@ -1051,7 +1101,7 @@
   });
   const loadBets = async () => {
     try { bets.board = await api('/api/bets/board'); bets.note = ''; } catch (e) { bets.board = null; bets.note = e.message; }
-    renderBets(); renderBet();
+    renderBets(); renderBet(); paintClocks();
   };
   // Games that have kicked off. Asked for only while someone is looking, and painted only when something moved.
   let liveSeen = '', liveIds = '';
@@ -1080,8 +1130,11 @@
     if (!bets.up && betDlg.open) betDlg.close();
   };
   setInterval(() => { if (document.visibilityState === 'visible') checkBets(); }, 20000);
-  // Ages and the Final call badge move with the clock.
+  // Nothing is asked for while the window is covered, so catch up the moment it is seen again.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBets(); });
+  // Ages move with the clock, and the final call counts down.
   setInterval(() => { if (view === 'betting') betsStrip(); }, 60000);
+  setInterval(() => { if (document.visibilityState === 'visible' && (view === 'betting' || betDlg.open)) paintClocks(); }, 1000);
   const refreshBets = async (scope) => {
     if (bets.busy) return;
     bets.busy = true;
