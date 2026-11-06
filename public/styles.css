@@ -86,9 +86,9 @@ h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; line-
 
 .sec-h { display: flex; align-items: center; gap: 10px; padding: 22px 0 8px; }
 .sec-h .live-tag { color: var(--live); font: 400 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 7px; }
-.sec-h .live-tag i, .row .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 rgba(255,77,77,.5); animation: pulse 1.8s ease-out infinite; }
+.sec-h .live-tag i, .row .live i, .score-state .live-tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 0 rgba(255,77,77,.5); animation: pulse 1.8s ease-out infinite; }
 @keyframes pulse { 70% { box-shadow: 0 0 0 6px rgba(255,77,77,0); } 100% { box-shadow: 0 0 0 0 rgba(255,77,77,0); } }
-@media (prefers-reduced-motion: reduce) { .sec-h .live-tag i, .row .live i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sec-h .live-tag i, .row .live i, .score-state .live-tag i { animation: none; } }
 .sec-h .eyebrow { flex: none; }
 .sec-h .count { color: var(--faint); font: 400 12px/1.3 var(--mono); }
 .sec-h .right { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--faint); font: 400 12px/1 var(--mono); }
@@ -444,9 +444,89 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 
 /* Live: the score, then each pick against the box score. */
 .badge.bad { color: var(--live); background: rgba(255, 77, 77, .12); }
-.bug { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 18px; font: 500 13px/1 var(--mono); color: var(--muted); padding-bottom: 4px; }
-.bug .team { display: inline-flex; align-items: baseline; gap: 8px; letter-spacing: .06em; }
-.bug .team b { font: 700 30px/1 var(--sans); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 12px; }
+.gm { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); animation: tier-in 340ms var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.gm.in { border-color: rgba(255, 77, 77, .4); }
+.gm-note { margin: 0; font: 400 12px/1.5 var(--mono); color: var(--faint); }
+.gm-note.warn { color: var(--warn); }
+.games + .gm-note { margin: 10px 4px 0; }
+.gm-foot { margin-top: auto; display: flex; justify-content: flex-end; }
+.score { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.score-state { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 2px; font: 500 11px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.score-state .live-tag { color: var(--live); display: inline-flex; align-items: center; gap: 7px; }
+.score-state .final-tag, .score-state .clock { color: var(--text); }
+.score-state .wait-tag { color: var(--warn); }
+.score-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; }
+.score-row .tm { font-size: 17px; font-weight: 700; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
+.score-row .tm small { margin-left: 8px; font: 400 11px/1 var(--mono); letter-spacing: .08em; color: var(--faint); }
+.score-row b { font: 700 28px/1 var(--sans); letter-spacing: -.02em; font-variant-numeric: tabular-nums; text-align: right; }
+.score-row b.pop { display: inline-block; animation: landed 520ms var(--ease) both; color: var(--go); }
+.score-row.trail .tm, .score-row.trail b { color: var(--muted); }
+.stand { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.stand .say { font-size: 14px; line-height: 1.2; color: var(--muted); }
+.stand .say b { margin-right: 6px; font: 700 22px/1 var(--sans); letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; }
+.bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+.bar span { flex: 1 1 0; min-width: 6px; background: var(--line-2); transform-origin: left; animation: bar-in 600ms var(--ease) both; }
+@keyframes bar-in { from { transform: scaleX(0); } }
+.bar.still span { animation: none; }
+.bar .won, .keys .won::before { background: var(--go); }
+.bar .ahead, .keys .ahead::before { background: rgba(61, 245, 140, .45); }
+.bar .behind, .keys .behind::before { background: var(--warn); }
+.bar .lost, .keys .lost::before { background: var(--live); }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 12px/1.3 var(--mono); color: var(--muted); }
+.keys span::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--line-2); }
+.pls { display: grid; }
+.pl { display: grid; grid-template-columns: minmax(0, 1fr) auto 74px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.35; }
+.pl .t { min-width: 0; overflow-wrap: anywhere; }
+.pl .t b { font-weight: 700; }
+.pl .t span { color: var(--muted); }
+.pl .v { font: 500 14px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.pl .badge { text-align: center; }
+.stk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.stk-i { display: inline-flex; align-items: center; gap: 8px; }
+.stk .badge, .tally .badge { white-space: normal; }
+.tally .badge { margin-right: 10px; }
+.bcol.still .gm { animation: none; }
+/* The game's window: the scoreboard beside how the picks stand, then each pick as a line that opens. */
+.gamebar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 40px; padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+.gamebar .score-row .tm { font-size: 20px; }
+.gamebar .score-row b { font-size: 36px; }
+.reslist { container-type: inline-size; min-width: 0; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
+.res { border-top: 1px solid var(--line); animation: tier-in 340ms var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.res:first-child { border-top: 0; }
+.res summary { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.3fr) 112px 10px; gap: 8px 16px; align-items: center; padding: 13px 16px; cursor: pointer; list-style: none; transition: background var(--dur); }
+.res summary::-webkit-details-marker { display: none; }
+.res summary:hover { background: rgba(233, 237, 242, .03); }
+.res summary > .badge { justify-self: start; }
+.res.won summary { box-shadow: inset 3px 0 0 var(--go); }
+.res.ahead summary { box-shadow: inset 3px 0 0 rgba(61, 245, 140, .45); }
+.res.behind summary { box-shadow: inset 3px 0 0 var(--warn); }
+.res.lost summary { box-shadow: inset 3px 0 0 var(--live); }
+.res-who { min-width: 0; }
+.res-who b { display: block; font-weight: 700; }
+.res-who small { display: block; margin-top: 3px; font: 400 11px/1.4 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+.res-pick { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; font-weight: 500; }
+.res-pick span { min-width: 0; }
+.res-pre { text-align: right; }
+.res-pre b { display: block; font: 500 14px/1.1 var(--mono); color: var(--go); font-variant-numeric: tabular-nums; }
+.res-pre small { display: block; margin-top: 4px; font: 400 11px/1.3 var(--mono); color: var(--faint); }
+.res.off .res-pre b, .res.off .arw, .res.off .res-who b, .res.off .res-pick { color: var(--muted); }
+.res.off summary { box-shadow: none; }
+.res .chev { width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translate(-2px, -2px); transition: transform var(--dur) var(--ease); }
+.res[open] .chev { transform: rotate(225deg) translate(-2px, -2px); }
+.res-more { display: grid; gap: 6px; padding: 2px 16px 14px 116px; font: 400 12px/1.5 var(--mono); color: var(--muted); }
+.res-more ul { margin: 0; padding-left: 18px; }
+@container (max-width: 760px) {
+  .res summary { grid-template-columns: auto minmax(0, 1fr) 10px; }
+  .res summary > .badge { grid-column: 1; grid-row: 1; }
+  .res-who { grid-column: 2; grid-row: 1; }
+  .res .chev { grid-column: 3; grid-row: 1; }
+  .res-pick, .res summary > .now, .res-pre { grid-column: 1 / -1; }
+  .res-pre { text-align: left; display: flex; align-items: baseline; gap: 8px; }
+  .res-pre small { margin-top: 0; }
+  .res-more { padding-left: 16px; }
+}
+#bet-body.still .res { animation: none; }
 .now { display: grid; gap: 8px; }
 .now-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
 .now-top b { font: 500 20px/1 var(--mono); color: var(--text); margin-right: 7px; font-variant-numeric: tabular-nums; }
@@ -470,7 +550,7 @@ dialog#bet[open]::backdrop { animation: fade-in 240ms ease-out both; }
 .bet-head { position: sticky; top: 0; z-index: 1; background: var(--bg); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 0 12px; }
 .bet-head h2 { margin-top: 8px; }
 dialog#bet .mode { padding-top: 0; }
-@media (prefers-reduced-motion: reduce) { .slip, .prop, .out, dialog#bet[open], dialog#bet[open]::backdrop { animation: none; } .gauge .fill, .meter .fill { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .slip, .prop, .out, .gm, .res, .bar span, .score-row b.pop, dialog#bet[open], dialog#bet[open]::backdrop { animation: none; } .gauge .fill, .meter .fill, .res .chev { transition: none; } }
 
 /* Sizes follow the box, not the window. The page column is the window less the rail and the dock, so the page,
    each of its columns and each brief measure their own width, and the rows inside lay out from that. */
@@ -483,7 +563,7 @@ dialog#bet .mode { padding-top: 0; }
 /* A wide window puts the games beside the card, and a very wide one gives the picks their own column. */
 @container (min-width: 1340px) {
   #bets { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: 32px; grid-template-areas: "top top" "a c" "b c" "end end"; }
-  .bcol.top { grid-area: top; } .bcol.a { grid-area: a; } .bcol.b { grid-area: b; } .bcol.c { grid-area: c; } .bcol.end { grid-area: end; }
+  .bcol.inplay { grid-area: top; } .bcol.a { grid-area: a; } .bcol.b { grid-area: b; } .bcol.c { grid-area: c; } .bcol.end { grid-area: end; }
 }
 @container (min-width: 2300px) {
   #bets { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); grid-template-rows: auto auto auto; grid-template-areas: "top top top" "a b c" "end end end"; }
