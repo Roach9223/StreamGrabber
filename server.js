@@ -441,6 +441,10 @@ async function handle(req, res) {
     const r = await bets.live(loadConfig());
     return json(res, r.status || 503, r.body);
   }
+  if (req.method === 'GET' && p === '/api/bets/record') {
+    const r = await bets.record(loadConfig());
+    return json(res, r.status || 503, r.body);
+  }
   if (req.method === 'POST' && p === '/api/bets/refresh') {
     const { scope } = await readBody(req);
     const r = await bets.refresh(loadConfig(), scope);

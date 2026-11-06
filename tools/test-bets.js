@@ -15,6 +15,7 @@ const engine = http.createServer((req, res) => {
     if (req.url === '/api/health') return send(200, { ok: true, week: 9, made: 'now', credits_left: 1200 });
     if (req.url === '/api/board') return send(404, { error: 'No board yet. Press Refresh lines.' });
     if (req.url === '/api/live') return send(200, { at: 'now', games: [{ game_id: 'g1' }], halftime: { on: true, games: 1, legs: 40 } });
+    if (req.url === '/api/ledger') return send(200, { at: 'now', games: 1, rows: [], summary: [{ kind: 'prop', by: 'book', book: 'underdog', key: 'all', n: 4 }] });
     if (req.url === '/api/refresh') {
       if (req.headers['x-nfl-edge'] !== '1') return send(403, { error: 'no header' });
       const { scope } = JSON.parse(body);
@@ -52,6 +53,12 @@ const engine = http.createServer((req, res) => {
   assert.equal(live.status, 200);
   assert.equal(live.body.games[0].game_id, 'g1');
   assert.equal(seen[seen.length - 1].header, undefined);
+
+  // --- the record comes through as the engine sent it
+  const record = await bets.record(cfg);
+  assert.equal(record.status, 200);
+  assert.equal(record.body.summary[0].n, 4);
+  assert.equal(seen[seen.length - 1].url, '/api/ledger');
 
   // --- refresh carries the header and the scope; an unknown scope never leaves
   const before = seen.length;

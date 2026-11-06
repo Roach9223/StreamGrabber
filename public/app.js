@@ -43,7 +43,7 @@
     document.querySelectorAll('.view').forEach((s) => { s.hidden = s.id !== SECTION[v]; });
     document.querySelectorAll('.nav a').forEach((a) => { if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (LEAGUE[v]) showSport(LEAGUE[v]); else L = null;
-    if (v === 'betting') { renderBets(); loadLive(); }
+    if (v === 'betting') { renderBets(); loadLive(); loadRecord(); }
     $('views').scrollTop = 0;
   };
   window.addEventListener('hashchange', route);
@@ -680,7 +680,7 @@
   // sends. The nav item and the Bet buttons stay hidden until it answers.
   const BOOKS = [['underdog', 'Underdog'], ['draftkings', 'DraftKings'], ['fanduel', 'FanDuel']];
   const TIERS = [['safe', 'Safe'], ['value', 'Best value'], ['aggressive', 'Aggressive']];
-  const bets = { up: false, board: null, busy: false, note: '', live: null };
+  const bets = { up: false, board: null, busy: false, note: '', live: null, record: null };
   let book = 'underdog';
   try { const saved = localStorage.getItem('book'); if (BOOKS.some(([k]) => k === saved)) book = saved; } catch {}
   let betOpen = null; // { find, title } while the Bet window is open
@@ -1013,6 +1013,48 @@
     }
     return out;
   };
+  // The record: every pick from a finished game that showed an edge at kickoff, for the chosen book.
+  const STAT_NAMES = { pass_yds: 'Passing yards', pass_tds: 'Passing touchdowns', rush_yds: 'Rushing yards', rush_attempts: 'Carries', rec_yds: 'Receiving yards', receptions: 'Receptions', anytime_td: 'Anytime touchdown', moneyline: 'Moneyline', spread: 'Spread', total: 'Total' };
+  const ENOUGH = 200; // picks before a win rate says much
+  const recordNodes = () => {
+    const r = bets.record;
+    if (!r || !r.summary) return [];
+    const name = BOOKS.find(([k]) => k === book)[1];
+    const mine = r.summary.filter((g) => g.book === book);
+    const head = sectionHead('Record', `${r.games} game${r.games === 1 ? '' : 's'} graded`, false);
+    const note = (text) => el('p', 'rec-note', text);
+    if (!mine.length) return [head, note(r.games ? `No ${name} pick had an edge in the games graded so far.` : 'No game has finished yet. Each pick is graded after its final.')];
+    const words = book === 'underdog' ? { over: 'Higher', under: 'Lower' } : { over: 'Over', under: 'Under' };
+    const groups = [['prop', 'book', () => 'All props'], ['prop', 'stat', (k) => STAT_NAMES[k] || k], ['prop', 'side', (k) => words[k] || k],
+      ['game', 'stat', (k) => STAT_NAMES[k] || k], ['stack', 'tier', (k) => `${k.charAt(0).toUpperCase()}${k.slice(1)} stack`]];
+    const table = el('table', 'rec'), top = el('tr'), body = el('tbody');
+    // A phone shows the short heading; the full one stays in the cell for a screen reader.
+    for (const [text, short] of [['', ''], ['Picks', null], ['Won-lost', 'W-L'], ['Win rate', 'Win'], ['Board said', null], ['Units', null], ['At the close', 'Close'], ['Beat the close', 'Beat']]) {
+      const th = el('th', short === null ? 'wide' : '', text); th.scope = 'col'; if (short) th.dataset.short = short; top.appendChild(th);
+    }
+    const thead = el('thead'); thead.appendChild(top); table.appendChild(thead);
+    for (const [kind, by, label] of groups) {
+      mine.filter((g) => g.kind === kind && g.by === by).forEach((g, i) => {
+        const tr = el('tr', i === 0 ? 'grp' : '');
+        const th = el('th', '', label(g.key)); th.scope = 'row';
+        const wl = el('td', '', `${g.won}-${g.lost}`); if (g.push) wl.title = `${g.push} pushed or voided`;
+        const close = el('td', g.close_edge == null ? '' : g.close_edge > 0 ? 'up' : 'dn', g.close_edge == null ? '' : signed(g.close_edge));
+        close.title = `${g.closed} of ${g.n} had a closing price`;
+        tr.append(th, el('td', 'wide', String(g.n)), wl, el('td', '', g.rate == null ? '' : pct(g.rate)), el('td', 'wide', g.said == null ? '' : pct(g.said)),
+          el('td', 'wide' + (g.units == null ? '' : g.units > 0 ? ' up' : g.units < 0 ? ' dn' : ''), g.units == null ? '' : `${g.units >= 0 ? '+' : ''}${g.units.toFixed(2)}`),
+          close, el('td', '', g.beat == null ? '' : `${Math.round(g.beat * 100)}%`));
+        body.appendChild(tr);
+      });
+    }
+    table.appendChild(body);
+    const wrap = el('div', 'rec-wrap'); wrap.appendChild(table);
+    const all = mine.find((g) => g.kind === 'prop' && g.by === 'book');
+    const out = [head, note('Picks that showed an edge when their game kicked off. Win rate sits next to the chance the board gave. At the close is what a pick was worth at the sportsbooks\u2019 last price before kickoff, and above zero means it was a good price.')];
+    if (all && all.n < ENOUGH) out.push(note(`${all.n} prop pick${all.n === 1 ? '' : 's'} so far. A win rate needs a few hundred before it says anything.`));
+    if (!mine.some((g) => g.closed)) out.push(note('No closing price has been caught for these games. They start with the next kickoff this app is open for.'));
+    out.push(wrap);
+    return out;
+  };
   const renderBets = () => {
     document.querySelectorAll('.books .chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.book === book)));
     if (view !== 'betting') return;
@@ -1047,7 +1089,7 @@
     if (!b || !b.games || !b.games.length) {
       const e = el('div', 'empty');
       e.append(el('h2', '', 'No lines yet'), el('p', '', (b && b.notes && b.notes[0]) || bets.note || 'Press Refresh lines to pull the next kickoff.'));
-      root.appendChild(e); return;
+      root.appendChild(e); root.append(...recordNodes()); return;
     }
     const { B, name } = bookOf();
     betsStrip();
@@ -1085,6 +1127,7 @@
       rows.appendChild(row);
     });
     root.appendChild(rows);
+    root.append(...recordNodes());
 
     if (b.notes && b.notes.length) {
       const d = el('details', 'about'); d.appendChild(el('summary', '', 'About these numbers'));
@@ -1175,6 +1218,14 @@
     try { bets.board = await api('/api/bets/board'); bets.note = ''; } catch (e) { bets.board = null; bets.note = e.message; }
     renderBets(); renderBet(); paintClocks();
   };
+  // The record changes when a game goes final, so it is asked for every five minutes at most.
+  let recordAt = 0;
+  const loadRecord = async () => {
+    if (!bets.up || Date.now() - recordAt < 300000) return;
+    recordAt = Date.now();
+    try { bets.record = await api('/api/bets/record'); } catch { return; }
+    renderBets();
+  };
   // Games that have kicked off. Asked for only while someone is looking, and painted only when something moved.
   let liveSeen = '', liveIds = '';
   const loadLive = async () => {
@@ -1196,6 +1247,7 @@
     $('nav-betting').hidden = !bets.up;
     if (bets.up && !bets.busy && (!bets.board || bets.board.made !== h.made)) await loadBets();
     if (bets.up && (bets.live === null || view === 'betting' || betDlg.open)) await loadLive();
+    if (view === 'betting') loadRecord();
     if (bets.up === was) return;
     if (L && L.league === 'nfl' && !converting) renderBoard(L);
     if (!bets.up && view === 'betting') go('home');
