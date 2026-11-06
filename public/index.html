@@ -18,6 +18,7 @@
     <a href="#/baseball" data-view="baseball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 5c3 3 3 11 0 14M18 5c-3 3-3 11 0 14"/></svg>Baseball</a>
     <a href="#/basketball" data-view="basketball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.5 5.5c4 3 9 3 13 0M5.5 18.5c4-3 9-3 13 0"/></svg>Basketball</a>
     <a href="#/hockey" data-view="hockey"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l7 12M20 4l-7 12"/><path d="M8 19h8l1-3H7z"/></svg>Hockey</a>
+    <a href="#/betting" data-view="betting" id="nav-betting" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Betting</a>
     <div class="sec eyebrow">App</div>
     <a href="#/history" data-view="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</a>
     <a href="#/settings" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
@@ -106,6 +107,20 @@
       <div id="board"></div>
     </section>
 
+    <!-- Betting: only reachable while a local betting engine answers -->
+    <section class="view" id="view-betting" hidden>
+      <div class="mode">
+        <div class="books" role="group" aria-label="Which book"></div>
+        <div class="right">
+          <button class="btn small" id="bets-refresh" type="button" title="Pull fresh lines for the games in the next kickoff window">Refresh lines</button>
+          <button class="btn small ghost" id="bets-refresh-all" type="button" title="Pull fresh lines for every game this week">All games</button>
+        </div>
+      </div>
+      <div id="bets-strip" class="strip"></div>
+      <div id="bets-status" class="status" role="status" aria-live="polite"></div>
+      <div id="bets"></div>
+    </section>
+
     <!-- History -->
     <section class="view" id="view-history" hidden>
       <div class="hist" id="recent"></div>
@@ -183,6 +198,19 @@
     </div>
   </div>
 </aside>
+
+<dialog id="bet" aria-labelledby="bet-title">
+  <div class="bet-head">
+    <div>
+      <div class="eyebrow" id="bet-when"></div>
+      <h2 id="bet-title"></h2>
+    </div>
+    <button id="bet-close" class="btn small ghost icon" type="button" aria-label="Close">×</button>
+  </div>
+  <div class="mode"><div class="books" role="group" aria-label="Which book"></div></div>
+  <div id="bet-strip" class="strip"></div>
+  <div id="bet-body"></div>
+</dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>

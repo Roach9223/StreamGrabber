@@ -31,6 +31,7 @@ const { findBrowser } = require('./browsers');
 const relay = require('./relay');
 const airplay = require('./airplay');
 const sports = require('./sports');
+const bets = require('./bets');
 
 const args = process.argv.slice(2);
 const NO_OPEN = args.includes('--no-open');
@@ -430,6 +431,18 @@ async function handle(req, res) {
     return json(res, 200, state());
   }
 
+  // Betting: passed through to a local engine when one is running (bets.js).
+  if (req.method === 'GET' && p === '/api/bets/health') return json(res, 200, await bets.health(loadConfig()));
+  if (req.method === 'GET' && p === '/api/bets/board') {
+    const r = await bets.board(loadConfig());
+    return json(res, r.status || 503, r.body);
+  }
+  if (req.method === 'POST' && p === '/api/bets/refresh') {
+    const { scope } = await readBody(req);
+    const r = await bets.refresh(loadConfig(), scope);
+    return json(res, r.status || 503, r.body);
+  }
+
   if (req.method === 'POST' && p === '/api/quit') {
     json(res, 200, { ok: true });
     setTimeout(shutdown, 150);
@@ -482,6 +495,7 @@ async function shutdown() {
   console.log('shutting down');
   if (cast) { try { cast.handle.stop(); } catch {} }
   if (lanServer) { try { lanServer.close(); } catch {} }
+  bets.stop();
   if (uiProc) { try { uiProc.kill(); } catch {} }
   await closeBrowser();
   server.close(() => process.exit(0));
@@ -506,6 +520,7 @@ function listen(port, attempt = 0) {
     console.log(b ? `browser: ${b.name} (${b.exe})` : 'browser: none found, Convert will fail until Edge or Chrome is installed');
     // Warm the headless browser so the first Convert is quick.
     warm();
+    bets.start(loadConfig()).catch((e) => console.error('[bets]', e.message));
     if (!NO_OPEN) openUi(urlStr);
   });
 }

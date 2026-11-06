@@ -73,7 +73,19 @@ Node.js 18 or newer. `StreamGrabber.cmd` does the same with a first-run install.
 npm run build
 ```
 
-That bundles Node, the app and playwright-core into `dist/StreamGrabber.exe` with pkg, then stamps the icon and version info. `npm run icon` re-renders `icon.ico` from the SVG in `tools/make-icon.js`.
+That bundles Node, the app and playwright-core into `dist/StreamGrabber.exe` with pkg, then stamps the icon and version info. `npm run icon` re-renders `icon.ico` from the SVG in `tools/make-icon.js`. If the app in `dist` is running and its exe is locked, `node tools/build.js --out build/preview` builds into another folder.
+
+## The Betting section
+
+StreamGrabber does no betting math and ships with no betting data. The Betting item in the rail and the Bet button on NFL game rows only appear when a separate engine answers on this PC at `http://127.0.0.1:47823`. That engine is not part of this repo. Without it the app looks and works the way it always has.
+
+Two optional keys in `config.json` control it:
+
+```
+"bets": { "url": "http://127.0.0.1:47823", "start": "C:\\path\\to\\engine.cmd" }
+```
+
+`url` must be a loopback address. `start` is a command the app runs when it opens and the engine is not answering. The app stops it again on quit.
 
 ## Layout
 
@@ -81,6 +93,7 @@ That bundles Node, the app and playwright-core into `dist/StreamGrabber.exe` wit
 - `resolver.js` the page-to-manifest logic
 - `browsers.js` finds Edge, Chrome or a cached Chromium
 - `resolve.js` CLI wrapper
+- `bets.js` passes requests to the optional betting engine on this PC
 - `public/` the UI, one HTML file plus fonts (Space Grotesk and DM Mono, both SIL OFL)
 - `tools/` icon and exe build scripts
 

@@ -15,7 +15,10 @@ const { rcedit } = require('rcedit');
 
 const ROOT = path.join(__dirname, '..');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const out = path.join(ROOT, 'dist', 'StreamGrabber.exe');
+// --out <folder> builds somewhere other than dist, for when the app in dist is running and its exe is locked.
+const outArg = process.argv.indexOf('--out');
+const dist = outArg > 0 ? path.resolve(process.argv[outArg + 1]) : path.join(ROOT, 'dist');
+const out = path.join(dist, 'StreamGrabber.exe');
 const icon = path.join(ROOT, 'icon.ico');
 const pkgCli = path.join(ROOT, 'node_modules', '@yao-pkg', 'pkg', 'lib-es5', 'bin.js');
 const fetchVersion = require(path.join(ROOT, 'node_modules', '@yao-pkg', 'pkg-fetch', 'package.json')).version;
@@ -38,7 +41,6 @@ const findBase = () => (fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).find(
   }
   // Clear dist. The folder itself cannot go while a running StreamGrabber.exe
   // has it as its working directory, so then clear what is inside instead.
-  const dist = path.join(ROOT, 'dist');
   try { fs.rmSync(dist, { recursive: true, force: true }); }
   catch { for (const f of fs.readdirSync(dist)) fs.rmSync(path.join(dist, f), { recursive: true, force: true }); }
 

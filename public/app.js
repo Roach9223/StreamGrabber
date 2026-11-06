@@ -29,13 +29,13 @@
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
   // ---- routing
-  const VIEWS = { home: 'Home', football: 'Football', baseball: 'Baseball', basketball: 'Basketball', hockey: 'Hockey', history: 'History', settings: 'Settings' };
-  const SECTION = { home: 'view-home', football: 'view-sport', baseball: 'view-sport', basketball: 'view-sport', hockey: 'view-sport', history: 'view-history', settings: 'view-settings' };
+  const VIEWS = { home: 'Home', football: 'Football', baseball: 'Baseball', basketball: 'Basketball', hockey: 'Hockey', betting: 'Betting', history: 'History', settings: 'Settings' };
+  const SECTION = { home: 'view-home', football: 'view-sport', baseball: 'view-sport', basketball: 'view-sport', hockey: 'view-sport', betting: 'view-betting', history: 'view-history', settings: 'view-settings' };
   let view = '';
   const go = (name) => { location.hash = '#/' + name; };
   const route = () => {
     const name = location.hash.replace(/^#\/?/, '') || (() => { try { return localStorage.getItem('view'); } catch { return ''; } })() || 'home';
-    const v = VIEWS[name] ? name : 'home';
+    const v = VIEWS[name] && (name !== 'betting' || bets.up) ? name : 'home';
     if (v === view) return;
     view = v;
     try { localStorage.setItem('view', v); } catch {}
@@ -43,6 +43,7 @@
     document.querySelectorAll('.view').forEach((s) => { s.hidden = s.id !== SECTION[v]; });
     document.querySelectorAll('.nav a').forEach((a) => { if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     if (LEAGUE[v]) showSport(LEAGUE[v]); else L = null;
+    if (v === 'betting') renderBets();
     $('views').scrollTop = 0;
   };
   window.addEventListener('hashchange', route);
@@ -411,7 +412,13 @@
     const watch = el('button', 'btn small go', 'Watch'); watch.type = 'button'; watch.addEventListener('click', () => playGame(S, g, 'mpv'));
     const cast = el('button', 'btn small', 'Cast'); cast.type = 'button'; cast.addEventListener('click', () => playGame(S, g, 'cast'));
     const more = el('button', 'btn small ghost', 'More'); more.type = 'button'; more.setAttribute('aria-label', `More streams for ${titleOf(S, g)}`); more.addEventListener('click', () => showPick(S, g));
-    acts.append(watch, cast, more);
+    acts.append(watch, cast);
+    if (bets.up && S.league === 'nfl' && g.home) {
+      const bet = el('button', 'btn small', 'Bet'); bet.type = 'button'; bet.setAttribute('aria-label', `Best bets for ${titleOf(S, g)}`);
+      bet.addEventListener('click', () => openBet(() => betGame(S, g), titleOf(S, g)));
+      acts.appendChild(bet);
+    }
+    acts.appendChild(more);
     return row;
   };
   const renderBoard = (S) => {
@@ -661,6 +668,227 @@
     } finally { converting = false; setRowBusy(g, false); }
   };
 
+  // ---- betting. A local engine does the math; this only draws the board it
+  // sends. The nav item and the Bet buttons stay hidden until it answers.
+  const BOOKS = [['underdog', 'Underdog'], ['draftkings', 'DraftKings'], ['fanduel', 'FanDuel']];
+  const TIERS = [['safe', 'Safe'], ['value', 'Best value'], ['aggressive', 'Aggressive']];
+  const bets = { up: false, board: null, busy: false, note: '' };
+  let book = 'underdog';
+  try { const saved = localStorage.getItem('book'); if (BOOKS.some(([k]) => k === saved)) book = saved; } catch {}
+  let betOpen = null; // { find, title } while the Bet window is open
+  const pct = (v) => `${(v * 100).toFixed(1)}%`;
+  const signed = (v, unit = '%') => `${v >= 0 ? '+' : '-'}${Math.abs(v * 100).toFixed(1)}${unit}`;
+  const american = (p) => `${p > 0 ? '+' : ''}${p}`;
+  const kickLabel = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const minsOld = (iso) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  const ageText = (m) => (m < 1 ? 'just pulled' : m < 60 ? `${m} min old` : m < 2880 ? `${Math.round(m / 60)} h old` : `${Math.round(m / 1440)} d old`);
+  // A final call is lines half an hour old at most with kickoff inside the hour.
+  // The engine's 2025 test only found an edge that late; anything earlier is a preview.
+  const callOf = (pulled, kickoff) => {
+    const toKick = Date.parse(kickoff) - Date.now();
+    if (toKick <= 0) return { cls: 'badge off', text: 'Kicked off', tip: 'These were the last picks before kickoff.' };
+    if (minsOld(pulled) <= 30 && toKick <= 3600000) return { cls: 'badge ok', text: 'Final call', tip: 'Fresh lines, close to kickoff. This is the window the 2025 test was run on.' };
+    return { cls: 'badge warn', text: 'Early look', tip: 'Refresh inside the last hour before kickoff. Earlier than that, the 2025 test found no edge.' };
+  };
+  const stripInto = (box, pulled, kickoff, parts, hint = true) => {
+    box.innerHTML = '';
+    const c = callOf(pulled, kickoff);
+    const tag = el('span', c.cls, c.text); tag.title = c.tip;
+    box.appendChild(tag);
+    for (const p of parts.filter(Boolean)) box.appendChild(el('span', '', p));
+    if (hint && c.text === 'Early look') box.appendChild(el('span', 'hint', c.tip));
+  };
+  // The gauge runs from 40% to 70%, where every leg on the board sits. The tick is the leg's break-even.
+  const gaugeAt = (p) => `${Math.max(0, Math.min(1, (p - 0.4) / 0.3)) * 100}%`;
+  const evenOf = (g) => (g.price == null ? bets.board.underdog_floor : g.price > 0 ? 100 / (g.price + 100) : -g.price / (100 - g.price));
+  const legRow = (g, full) => {
+    const row = el('div', 'leg' + (g.ok && g.edge > 0 ? '' : ' off')); // green is for legs that clear their break-even
+    const top = el('div', 'leg-top');
+    const who = el('div', 'who', g.player); who.appendChild(el('small', '', [g.team, g.position].filter(Boolean).join(' ')));
+    const win = el('div', 'win', pct(g.win)); win.appendChild(el('small', '', 'win')); win.title = 'Chance this leg wins';
+    top.append(who, win, el('div', 'what', g.label + (g.price != null ? ` at ${american(g.price)}` : '')));
+    const gauge = el('div', 'gauge'); gauge.setAttribute('aria-hidden', 'true');
+    const fill = el('span', 'fill'), tick = el('span', 'tick'); tick.style.left = gaugeAt(evenOf(g));
+    gauge.append(fill, tick);
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = gaugeAt(g.win); }));
+    row.append(top, gauge);
+    if (!full) return row;
+    const nums = el('div', 'leg-nums');
+    const num = (k, v) => { const s = el('span', '', k + ' '); s.appendChild(el('b', '', v)); nums.appendChild(s); };
+    num('Market', pct(g.market));
+    num('Our model', g.model == null ? 'none' : pct(g.model));
+    num('Break-even', pct(evenOf(g)));
+    if (g.price == null) num('Edge', signed(g.edge, ' pts')); else num('Expected', signed(g.edge));
+    num('Sportsbooks', String(g.books));
+    row.appendChild(nums);
+    for (const f of g.flags || []) row.appendChild(el('div', 'flag', f));
+    if (g.reasons && g.reasons.length) {
+      const d = el('details'); d.appendChild(el('summary', '', 'Why the model says so'));
+      const ul = el('ul'); for (const r of g.reasons) ul.appendChild(el('li', '', r));
+      d.appendChild(ul); row.appendChild(d);
+    }
+    return row;
+  };
+  const tierCards = (tiers, proven) => {
+    const wrap = el('div', 'tiers');
+    if (!tiers || tiers.why) {
+      const c = el('div', 'tier none');
+      c.append(el('div', 'kind', 'No bet'), el('p', '', (tiers && tiers.why) || 'Nothing here has an edge.'));
+      wrap.appendChild(c); return wrap;
+    }
+    TIERS.forEach(([key, title], i) => {
+      const e = tiers[key];
+      const c = el('article', `tier ${key}`); c.style.setProperty('--i', i);
+      const side = el('div', 'tier-side');
+      const name = el('div', 'tier-name'); name.append(el('i'), document.createTextNode(title));
+      side.appendChild(name);
+      if (!e) { c.classList.add('none'); side.append(el('div', 'kind', 'None'), el('p', '', 'Nothing qualifies for this slot.')); c.appendChild(side); wrap.appendChild(c); return; }
+      side.appendChild(el('div', 'kind', e.kind));
+      const pays = el('div', 'pays'); pays.append(el('small', '', 'Pays'), document.createTextNode(e.pays));
+      const nums = el('div', 'nums');
+      const num = (k, v, tip) => { const d = el('div'); d.append(el('small', '', k), el('b', '', v)); if (tip) d.title = tip; nums.appendChild(d); };
+      num('All win', pct(e.chance), 'Chance every leg wins');
+      num('Expected', signed(e.ev), 'Average return per dollar staked, if the win chances are right');
+      if (e.cash > e.chance + 0.0005) num('Stake back or more', pct(e.cash), 'Chance the entry pays at least what it cost');
+      side.append(pays, nums);
+      if (!proven) { const b = el('span', 'badge warn', 'Not proven'); b.title = 'On 2025 closing prices this method did not show a profit at sportsbooks. Paper only.'; side.appendChild(b); }
+      const legs = el('div', 'legs'); for (const g of e.legs) legs.appendChild(legRow(g, false));
+      c.append(side, legs);
+      const foot = [e.terms, e.need, e.apart != null ? `If these legs had nothing to do with each other they would all win ${pct(e.apart)}. Measured together: ${pct(e.chance)}.` : null].filter(Boolean);
+      if (foot.length) { const f = el('div', 'tier-foot'); for (const line of foot) f.appendChild(el('div', '', line)); c.appendChild(f); }
+      wrap.appendChild(c);
+    });
+    return wrap;
+  };
+  const betsStrip = () => {
+    const b = bets.board;
+    if (!b || !b.games || !b.games.length) { $('bets-strip').innerHTML = ''; return; }
+    const hurt = Object.entries(b.injuries || {}).map(([k, n]) => `${n} ${k.toLowerCase()}`).join(', ');
+    // The badge is about the next kickoff, so the age shown is that window's lines.
+    const pulled = b.window.lines_pulled || b.lines_pulled;
+    stripInto($('bets-strip'), pulled, b.window.kickoff, [`Week ${b.week}`, `Next kickoff ${kickLabel(b.window.kickoff)}`, `Its lines are ${ageText(minsOld(pulled))}`, hurt && `Injury report: ${hurt}`, b.credits_left != null && `${b.credits_left.toLocaleString()} credits left`], false); // the notes under it already say when to refresh
+  };
+  const renderBets = () => {
+    document.querySelectorAll('.books .chip').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.book === book)));
+    if (view !== 'betting') return;
+    const root = $('bets'), strip = $('bets-strip'); root.innerHTML = ''; strip.innerHTML = '';
+    const b = bets.board;
+    if (!b || !b.games || !b.games.length) {
+      const e = el('div', 'empty');
+      e.append(el('h2', '', 'No lines yet'), el('p', '', (b && b.notes && b.notes[0]) || bets.note || 'Press Refresh lines to pull the next kickoff.'));
+      root.appendChild(e); return;
+    }
+    const B = b.books[book], name = BOOKS.find(([k]) => k === book)[1];
+    betsStrip();
+    if (b.notes && b.notes.length) { const ul = el('ul', 'notes'); for (const n of b.notes) ul.appendChild(el('li', '', n)); root.appendChild(ul); }
+    root.append(sectionHead('Next kickoff', `${b.window.games} game${b.window.games === 1 ? '' : 's'} · ${kickLabel(b.window.kickoff)}`, false), tierCards(B && B.window, B && B.proven));
+    root.append(sectionHead('Whole week', `${b.games.length} games · ${B ? B.legs : 0} ${name} legs priced`, false), tierCards(B && B.week, B && B.proven));
+    root.appendChild(sectionHead('By game', String(b.games.length), false));
+    const rows = el('div', 'rows bets');
+    b.games.forEach((g, i) => {
+      const row = el('div', 'row'); row.style.setProperty('--i', i);
+      const part = g.books[book] || { legs: [] };
+      const good = part.legs.filter((x) => x.ok && x.edge > 0);
+      const teams = el('div', 'teams'); teams.append(document.createTextNode(nick(g.away) + ' '), el('small', '', 'at'), document.createTextNode(' ' + nick(g.home))); teams.title = `${g.away} at ${g.home}`;
+      const src = el('div', 'src' + (good.length ? '' : ' quiet'));
+      if (good.length) {
+        const more = good.length === part.legs.length && good.length >= 10 ? ' or more' : '';
+        src.append(el('b', '', `${good.length}${more} leg${good.length === 1 ? '' : 's'} with an edge`), document.createTextNode(` · best: ${good[0].player}, ${good[0].label} `), el('span', 'q', pct(good[0].win)));
+      } else src.textContent = 'No leg with an edge';
+      const main = el('div', 'main'); main.append(teams, src);
+      const acts = el('div', 'acts');
+      const btn = el('button', 'btn small', 'Bet'); btn.type = 'button'; btn.setAttribute('aria-label', `Best bets for ${g.away} at ${g.home}`);
+      btn.addEventListener('click', () => openBet(() => (bets.board ? bets.board.games.find((x) => x.game_id === g.game_id) : null) || null, `${g.away} at ${g.home}`));
+      acts.appendChild(btn);
+      row.append(el('div', 'when', kickLabel(g.kickoff)), main, acts);
+      rows.appendChild(row);
+    });
+    root.appendChild(rows);
+  };
+  // The sport board knows a game by its two teams; so does the engine's board.
+  const betGame = (S, g) => {
+    if (!bets.board || !bets.board.games || !g.home) return null;
+    const t = teamsOf(S, g);
+    const key = (a, h) => [norm(a), norm(h)].sort().join('|');
+    const full = key(t.away, t.home), short2 = key(t.awayNick, t.homeNick);
+    return bets.board.games.find((x) => key(x.away, x.home) === full) || bets.board.games.find((x) => key(nick(x.away), nick(x.home)) === short2) || null;
+  };
+  const betDlg = $('bet');
+  const renderBet = () => {
+    if (!betOpen) return;
+    const g = betOpen.find();
+    const body = $('bet-body'), strip = $('bet-strip'); body.innerHTML = ''; strip.innerHTML = '';
+    $('bet-title').textContent = g ? `${g.away} at ${g.home}` : betOpen.title;
+    $('bet-when').textContent = g ? kickLabel(g.kickoff) : 'Betting';
+    if (!g) {
+      const e = el('div', 'empty');
+      e.append(el('h2', '', 'No pre-game lines for this game'), el('p', '', 'Lines are pulled before kickoff, for the games in the next kickoff window. Open Betting and press Refresh lines once this game is next up.'));
+      const open = el('button', 'btn small', 'Open Betting'); open.type = 'button'; open.addEventListener('click', () => { betDlg.close(); go('betting'); });
+      e.appendChild(open); body.appendChild(e); return;
+    }
+    stripInto(strip, g.lines_pulled, g.kickoff, [`Lines ${ageText(minsOld(g.lines_pulled))}`]);
+    const part = g.books[book], B = bets.board.books[book], name = BOOKS.find(([k]) => k === book)[1];
+    if (!part || !part.legs.length) {
+      const e = el('div', 'empty');
+      e.append(el('h2', '', `Nothing from ${name}`), el('p', '', `${name} had no player lines up for this game at the last pull.`));
+      body.appendChild(e); return;
+    }
+    body.append(sectionHead('Best stacks in this game', undefined, false), tierCards(part.tiers, B && B.proven));
+    const good = part.legs.filter((x) => x.ok && x.edge > 0).length;
+    body.appendChild(sectionHead('Best single legs', `${good} with an edge of ${part.legs.length} shown`, false));
+    const card = el('div', 'card legs'); for (const x of part.legs) card.appendChild(legRow(x, true));
+    body.appendChild(card);
+  };
+  const openBet = (find, title) => { betOpen = { find, title }; renderBet(); if (!betDlg.open) betDlg.showModal(); betDlg.scrollTop = 0; };
+  betDlg.addEventListener('close', () => { betOpen = null; });
+  $('bet-close').addEventListener('click', () => betDlg.close());
+  // A click on the dimmed area around the window closes it. The target check keeps
+  // keyboard presses on a button inside (which report 0,0) from counting as outside.
+  betDlg.addEventListener('click', (e) => { if (e.target !== betDlg) return; const r = betDlg.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) betDlg.close(); });
+  document.querySelectorAll('.books').forEach((box) => {
+    for (const [key, name] of BOOKS) {
+      const c = el('button', 'chip', name); c.type = 'button'; c.dataset.book = key; c.setAttribute('aria-pressed', String(key === book));
+      c.addEventListener('click', () => { book = key; try { localStorage.setItem('book', key); } catch {} renderBets(); renderBet(); });
+      box.appendChild(c);
+    }
+  });
+  const loadBets = async () => {
+    try { bets.board = await api('/api/bets/board'); bets.note = ''; } catch (e) { bets.board = null; bets.note = e.message; }
+    renderBets(); renderBet();
+  };
+  const checkBets = async () => {
+    let h = { up: false };
+    try { h = await api('/api/bets/health'); } catch {}
+    const was = bets.up;
+    bets.up = !!h.up;
+    $('nav-betting').hidden = !bets.up;
+    if (bets.up && !bets.busy && (!bets.board || bets.board.made !== h.made)) await loadBets();
+    if (bets.up === was) return;
+    if (L && L.league === 'nfl' && !converting) renderBoard(L);
+    if (!bets.up && view === 'betting') go('home');
+    if (!bets.up && betDlg.open) betDlg.close();
+  };
+  setInterval(() => { if (document.visibilityState === 'visible') checkBets(); }, 20000);
+  // Ages and the Final call badge move with the clock.
+  setInterval(() => { if (view === 'betting') betsStrip(); }, 60000);
+  const refreshBets = async (scope) => {
+    if (bets.busy) return;
+    bets.busy = true;
+    const out = $('bets-status'), btns = [$('bets-refresh'), $('bets-refresh-all')];
+    btns.forEach((b) => { b.disabled = true; });
+    note(out, scope === 'all' ? 'Pulling lines for every game this week. This takes a minute.' : 'Pulling lines for the next kickoff.', '', true);
+    try {
+      const b = await api('/api/bets/refresh', { scope });
+      bets.board = b; bets.note = '';
+      renderBets(); renderBet();
+      const p = b.pulled;
+      note(out, p ? `Pulled ${p.games} game${p.games === 1 ? '' : 's'}${p.spent != null ? ` for ${p.spent} credits` : ''}.` : 'Board rebuilt.', 'ok');
+    } catch (e) { note(out, e.message, 'err'); }
+    finally { bets.busy = false; btns.forEach((b) => { b.disabled = false; }); }
+  };
+  $('bets-refresh').addEventListener('click', () => refreshBets('next'));
+  $('bets-refresh-all').addEventListener('click', () => refreshBets('all'));
+
   // ---- wiring
   convertBtn.addEventListener('click', doConvert);
   streamBtn.addEventListener('click', doStream);
@@ -691,7 +919,8 @@
   // Tells the server this window is open; it quits a few seconds after the last window goes away.
   new EventSource('/api/alive');
 
-  route();
+  // The first route waits for the engine check, so a saved Betting view can come back.
+  checkBets().finally(route);
   scanDevices();
   api('/api/cast/status').then((s) => { if (s.casting) showCasting(true, `Casting to ${s.device}`); }).catch(() => {});
   loadState({ fill: true }).catch((e) => setStatus('Could not reach the local server: ' + e.message, 'err'));
