@@ -809,7 +809,8 @@
     won: ['Won', 'badge ok', 'Settled. This cannot change.'], lost: ['Lost', 'badge bad', 'Settled. This cannot change.'],
     push: ['Push', 'badge off', 'Landed on the number. Stake back.'], ahead: ['Ahead', 'badge ok', 'On pace to win. Not settled until the game ends.'],
     behind: ['Behind', 'badge warn', 'On pace to lose. Not settled until the game ends.'], open: ['Open', 'badge off', 'Too early to say.'],
-    none: ['No stats', 'badge off', 'He has no line in the box score. Books void a pick on a player who did not play.'],
+    none: ['Did not play', 'badge off', 'No snaps in this game. Books void a pick on a player who did not play.'],
+    wait: ['Waiting on snaps', 'badge off', 'No line in the box score. He counts as 0 if he played and the pick is void if he did not. The snap counts settle it, usually by Tuesday.'],
   };
   const stateBadge = (lv) => { const [text, cls, tip] = STATES[lv.state] || STATES.open; const b = el('span', cls, text); b.title = tip; return b; };
   const fmt = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
@@ -843,11 +844,11 @@
     }
     return box;
   };
-  const tallyText = (r) => [['won', 'won'], ['lost', 'lost'], ['push', 'push'], ['none', 'no stats'], ['open', 'open']].filter(([k]) => r[k]).map(([k, w]) => `${r[k]} ${w}`).join(' · ');
+  const tallyText = (r) => [['won', 'won'], ['lost', 'lost'], ['push', 'push'], ['none', 'did not play'], ['open', 'open']].filter(([k]) => r[k]).map(([k, w]) => `${r[k]} ${w}`).join(' · ');
 
   // A game that has kicked off: 'in', 'post', or 'wait' while there is no score to grade against.
   const phaseOf = (g) => (g.live && g.live.state !== 'pre' ? g.live.state : 'wait');
-  const STAND = [['won', 'won'], ['ahead', 'ahead'], ['open', 'open'], ['behind', 'behind'], ['lost', 'lost'], ['push', 'push'], ['none', 'no stats']];
+  const STAND = [['won', 'won'], ['ahead', 'ahead'], ['open', 'open'], ['wait', 'waiting on snaps'], ['behind', 'behind'], ['lost', 'lost'], ['push', 'push'], ['none', 'did not play']];
   let moved = new Set(); // scores that changed on the last check, so the number can land
   // The scoreboard: the state of the game, then each team with its score. The team behind is dimmed.
   const scoreBox = (g) => {
