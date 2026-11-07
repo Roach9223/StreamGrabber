@@ -1604,7 +1604,14 @@
     if (!bets.up && view === 'betting') go('home');
     if (!bets.up && betDlg.open) betDlg.close();
   };
-  setInterval(() => { if (document.visibilityState === 'visible') checkBets(); }, 20000);
+  // Every 20 seconds once the engine answers. Until it does, every 2 seconds for the first
+  // three minutes: at launch the app starts the engine as this page loads, so the first
+  // check misses it, and waiting a full 20 seconds for the next one held the Betting tab back.
+  const pollBets = () => setTimeout(async () => {
+    if (document.visibilityState === 'visible') await checkBets();
+    pollBets();
+  }, bets.up || performance.now() > 180000 ? 20000 : 2000);
+  pollBets();
   // Nothing is asked for while the window is covered, so catch up the moment it is seen again.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBets(); });
   // Ages move with the clock, and the final call counts down.
