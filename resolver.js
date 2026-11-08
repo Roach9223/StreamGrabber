@@ -24,6 +24,7 @@ const { findBrowser, NO_BROWSER_MSG } = require('./browsers');
 const NAV_TIMEOUT = 30000;   // ms to wait for the page's first response
 const CAPTURE_WAIT = 5000;   // ms to watch the network before decoding scripts
 const POKE_WAIT = 6000;      // ms to watch after poking the player
+const WIRE_WAIT = 6000;      // ms to wait for the player's own manifest request after a decoded candidate fails
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 
 // Resource types that never carry a manifest. Skipping them makes the page
@@ -517,9 +518,21 @@ async function resolve(inputUrl, onLog) {
     let normalised = [];
     let firstTry = null; // { best, normalised, lastProbe } for the report when nothing verifies
     const tried = new Set();
+    let waited = false;
     for (let attempt = 0; attempt < 3 && chosen === null; attempt++) {
       candidates.sort(rank);
       best = candidates.find((c) => !tried.has(c.url));
+      if (!best && !waited) {
+        // A decoded candidate can fail in milliseconds while the player is
+        // still starting up; its real manifest lands on the wire a second or
+        // two later. Give the wire a moment before giving up.
+        waited = true;
+        say('waiting for the player to request its manifest');
+        const end = Date.now() + WIRE_WAIT;
+        while (Date.now() < end && !candidates.some((c) => !tried.has(c.url))) await page.waitForTimeout(250);
+        candidates.sort(rank);
+        best = candidates.find((c) => !tried.has(c.url));
+      }
       if (!best) { best = firstTry.best; break; }
       tried.add(best.url);
       normalised = referersFor(best);
