@@ -108,8 +108,12 @@ function psQuote(s) { return `'${String(s).replace(/'/g, "''")}'`; }
 // stream host checks and strips the disguise off the segments. Handing mpv
 // the raw URL with a Referer stopped working once hosts started checking
 // the User-Agent and wrapping segments in PNGs.
+// Live hosts cut segments as short as 2 s and mpv starts three from the edge,
+// so it carries about 6 s and any slow segment pauses the picture. Starting
+// ten back uses the window the relay serves: about 20 s of buffer on 2 s
+// segments, measured Nov 8, 2026, for about 14 s more delay behind live.
 function buildMpvArgs(playUrl) {
-  return ['--no-ytdl', playUrl];
+  return ['--no-ytdl', '--demuxer-lavf-o=live_start_index=-10', playUrl];
 }
 function buildCommandLine(mpvPath, playUrl) {
   return ['&', psQuote(mpvPath), ...buildMpvArgs(playUrl).map((x) => (x.startsWith('--') && !x.includes(' ') ? x : psQuote(x)))].join(' ');
