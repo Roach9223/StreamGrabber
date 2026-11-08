@@ -282,6 +282,8 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .pk em { flex: none; font: 500 12px/1 var(--mono); font-style: normal; color: var(--go); font-variant-numeric: tabular-nums; }
 .pk .arw { align-self: center; }
 .pk.off { background: rgba(233, 237, 242, .06); }
+.pk { flex-wrap: wrap; }
+.pk .now-line { flex-basis: 100%; margin-top: 0; }
 .pk.off em { color: var(--muted); }
 .why { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 80ch; }
 .why b { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-right: 8px; }
@@ -480,7 +482,7 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .pl .t { min-width: 0; overflow-wrap: anywhere; }
 .pl .t b { font-weight: 700; }
 .pl .t span { color: var(--muted); }
-.pl .v { font: 500 14px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.pl .v { font: 500 13px/1.3 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pl .badge { text-align: center; }
 .stk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .stk-i { display: inline-flex; align-items: center; gap: 8px; }
@@ -533,6 +535,31 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .now.lost .fill { background: var(--live); }
 .now-line { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 4px; font: 400 12px/1.3 var(--mono); color: var(--muted); }
 .tally { font: 400 12px/1.4 var(--mono); color: var(--muted); }
+/* Every line: one row per player, a cell per stat. The columns come from the box; under 900px each player is a card. */
+.lines { container-type: inline-size; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
+.ln { display: grid; grid-template-columns: minmax(130px, 1.1fr) repeat(var(--cols, 7), minmax(0, 1fr)); gap: 8px 10px; padding: 11px 14px; border-top: 1px solid var(--line); align-items: start; }
+.ln.pos { display: block; padding: 8px 14px 4px; font: 400 11px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: rgba(233, 237, 242, .03); }
+.ln-who { min-width: 0; }
+.ln-who b { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.ln-who small { display: block; margin-top: 3px; font: 400 11px/1.4 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+.ln-cell { display: grid; gap: 6px; min-width: 0; align-content: start; }
+.ln-num { font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.ln-cell.off .ln-num { color: var(--muted); }
+.ln-sides { display: grid; gap: 3px; }
+.ln-side { display: flex; justify-content: space-between; gap: 6px; padding: 3px 7px; border-radius: 4px; background: rgba(233, 237, 242, .05); font: 400 11px/1.3 var(--mono); color: var(--faint); white-space: nowrap; min-width: 0; }
+.ln-side em { font-style: normal; font-variant-numeric: tabular-nums; }
+.ln-side.on { color: var(--text); background: rgba(233, 237, 242, .12); }
+.ln-cell.edge .ln-side.on { color: var(--go); background: rgba(61, 245, 140, .16); }
+.ln-cell .now { gap: 4px; }
+.ln-cell .now-top b { font-size: 14px; }
+.ln-cell .now .meta { display: none; }
+.ln-cell .meter { height: 4px; }
+.ln-cell::before { content: attr(data-stat); font: 400 11px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+@container (max-width: 900px) {
+  .ln { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .ln-who { grid-column: 1 / -1; }
+  .ln-cell.empty { display: none; }
+}
 #bet-body.still .prop, #bet-body.still .slip { animation: none; }
 
 dialog#bet { width: min(1040px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0 20px 20px; border: 1px solid var(--line-2); border-radius: var(--r-card); background: var(--bg); color: var(--text); overflow-y: auto; }
