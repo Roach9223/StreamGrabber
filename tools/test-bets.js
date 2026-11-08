@@ -10,14 +10,14 @@ const engine = http.createServer((req, res) => {
   let body = '';
   req.on('data', (c) => { body += c; });
   req.on('end', () => {
-    seen.push({ method: req.method, url: req.url, header: req.headers['x-nfl-edge'], body });
+    seen.push({ method: req.method, url: req.url, header: req.headers['x-streamgrabber'], body });
     const send = (status, data) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(typeof data === 'string' ? data : JSON.stringify(data)); };
     if (req.url === '/api/health') return send(200, { ok: true, week: 9, made: 'now', credits_left: 1200 });
     if (req.url === '/api/board') return send(404, { error: 'No board yet. Press Refresh lines.' });
     if (req.url === '/api/live') return send(200, { at: 'now', games: [{ game_id: 'g1' }], halftime: { on: true, games: 1, legs: 40 } });
     if (req.url === '/api/ledger') return send(200, { at: 'now', games: 1, rows: [], summary: [{ kind: 'prop', by: 'book', book: 'underdog', key: 'all', n: 4 }] });
     if (req.url === '/api/refresh') {
-      if (req.headers['x-nfl-edge'] !== '1') return send(403, { error: 'no header' });
+      if (req.headers['x-streamgrabber'] !== '1') return send(403, { error: 'no header' });
       const { scope } = JSON.parse(body);
       if (scope === 'all') return send(402, { error: 'Not enough Odds API credits for that pull.' });
       return send(200, { week: 9, games: [], pulled: { games: 1, spent: 6, left: 1194 } });

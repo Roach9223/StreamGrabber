@@ -11,7 +11,7 @@ const { spawn, execFileSync } = require('node:child_process');
 
 const DEFAULT_URL = 'http://127.0.0.1:47823';
 const LOCAL = new Set(['127.0.0.1', 'localhost', '[::1]']);
-const HEADER = { 'X-NFL-Edge': '1' };
+const HEADER = { 'X-StreamGrabber': '1' };
 
 // The engine is only ever reached on this machine, whatever the config says.
 function base(cfg) {
