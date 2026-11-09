@@ -12,6 +12,7 @@ colors:
   dim: "#868e97"
   amber: "#f5b400"
   green: "#3ddc84"
+  teal: "#22c7d6"
   red: "#ff6b6b"
 typography:
   headline:
@@ -101,7 +102,7 @@ components:
 
 **Creative North Star: "The Broadcast Scorebug"**
 
-The Betting page is a scorebug for one person's own bets. The week sits in one scrolling row of 196 by 72 px bugs across the top, each with the two team blocks down its left edge the way a broadcast bug carries them. Everything under that row is the game you clicked. It is dark, dense and flat: charcoal ground, panels one step lighter, hairline dividers, white type, and numerals in a condensed face so a column of counts reads at a glance from across a desk. The page refuses the sportsbook arrangement of odds pills, a bet slip rail and a tab per market. It also refuses decorative color: team color appears only where it names a team, amber only where something is live, green only where there is an edge or a win, red only on a loss.
+The Betting page is a scorebug for one person's own bets. The week sits in one scrolling strip across the top, grouped and labeled: the Week, games in play, games up next as 196 by 72 px bugs with the two team blocks down the left edge, and finished games as small chips in two rows. Everything under that row is the game you clicked. It is dark, dense and flat: charcoal ground, panels one step lighter, hairline dividers, white type, and numerals in a condensed face so a column of counts reads at a glance from across a desk. The page refuses the sportsbook arrangement of odds pills, a bet slip rail and a tab per market. It also refuses decorative color: team color appears only where it names a team, amber only where something is live, teal only where there is an edge, green only on a win or a count that is ahead, red only on a loss.
 
 The Betting app owns its tokens: they are declared once in `betting/src/index.css`, the app runs in an iframe inside the desktop exe, and the older shell stylesheet (`public/styles.css`) neither reaches it nor inherits from it. Fonts ship with the bundle.
 
@@ -109,18 +110,19 @@ The Betting app owns its tokens: they are declared once in `betting/src/index.cs
 - One row of bugs is the navigation; the selected bug carries a 2 px white ring.
 - Two faces: Archivo for words, Archivo Narrow with tabular numerals for every number.
 - Flat tonal layering, three surfaces, no decorative shadows, no accent stripes.
-- Color is state, never ornament: amber live, green edge or win, red loss.
+- Color is state, never ornament: amber live, teal edge, green win, red loss.
 - Motion is four one-shot moves and one loop (the live dot).
 
 ## Colors
 
-A three-step charcoal ladder with white type, two greys for secondary and tertiary text, and three signal colors that each mean exactly one thing.
+A three-step charcoal ladder with white type, two greys for secondary and tertiary text, and four signal colors that each mean exactly one thing.
 
 ### Primary
 - **Live Amber** (`amber`): the live dot on a bug that is on, the clock on a live game in the Week view, the "Not updating" badge, a "new starter" note, and the text selection highlight. Amber means something is happening now or needs a glance.
 
 ### Secondary
-- **Edge Green** (`green`): a positive edge on a pick line or a lit line-cell side, a leg Ahead or Won, a win rate above what the board said, positive units, positive closing line value, and the fill of a count bar that is ahead.
+- **Edge Teal** (`teal`): a positive edge, and nothing else: the edge on a pick line, the lit side of a line cell that carries one, the edge column in the markets table, the expected value on a parlay not yet started, the rank of the side a mismatch favors, and the Edges only switch when it is on. It matches the shell accent.
+- **Win Green** (`green`): a leg Ahead or Won, a parlay Won or Alive, a won count, a win rate above what the board said, positive units, positive closing line value, and the fill of a count bar that is ahead.
 - **Loss Red** (`red`): a leg Lost, negative units, a bad reading in the Week view's track record tiles, and the fill of a count bar that is lost. Red is never used for emphasis.
 
 ### Neutral
@@ -135,7 +137,7 @@ A three-step charcoal ladder with white type, two greys for secondary and tertia
 
 ### Named Rules
 **The Team Color Rule.** Team color appears only where it names a team: the bug's 44 px team blocks, the 6 px bar over an offense in the Props board, and the 6 by 12 px possession tick in Situation. Text never sits in team color and no box is tinted by it.
-**The One Meaning Rule.** Amber is live. Green is an edge or a win. Red is a loss. A color never carries a second job, and nothing is colored to decorate.
+**The One Meaning Rule.** Amber is live. Teal is an edge. Green is a win. Red is a loss. Before Nov 9, 2026 green did both jobs and a strong pick read as a pick that had won. A color never carries a second job, and nothing is colored to decorate.
 **The No Stripe Rule.** No box has a colored left edge or accent stripe. Boxes are told apart by surface step and hairline, nothing else.
 
 ## Typography
@@ -163,7 +165,7 @@ A three-step charcoal ladder with white type, two greys for secondary and tertia
 
 The window is desktop only, from about 1100 px to 3440 px wide; the page column is the window less the shell's rail. The frame is a column: a 60 px header (week, lines age, stale badge, book toggle, Refresh), a 92 px bug row that scrolls horizontally with 8 px between bugs and 24 px gutters, then the main area.
 
-The main area is a container query, not a viewport query. At 1100 px and wider it is two columns: a 520 px left column (picks or in-play legs, situation, drive touches, next score, then the five-cell record strip pinned at the bottom) and a fluid right pane that scrolls on its own. Under 1100 px it stacks: the left column first, full height, the game page beneath, the whole thing scrolling as one.
+The main area is a container query, not a viewport query. At 1100 px and wider it is two columns: a 440 px left column (the scoreboard, your picks once, and in play the situation, drive touches and next score, then the one-line record strip pinned at the bottom; with the Week or the Record on the right it lists every game instead) and a fluid right pane that scrolls on its own. Under 1100 px it stacks: the left column first, full height, the game page beneath, the whole thing scrolling as one.
 
 The game page is its own container. At 900 px and wider its grids go to two or three columns (pick lists two across, brief and markets three across, the Props board two offenses side by side, away left and home right). Under 900 px everything is one column.
 
@@ -182,6 +184,9 @@ Two radii. Small (4px) on pick lines, line cells, the stale badge, bars, focus o
 
 ## Components
 
+### Game Strip
+- 116 px tall, four labeled groups in drawn order: Week, In play, Up next, Finished. Keyboard order follows drawn order. A finished game is a 146 by 33 px chip: a 3 px team bar, both codes and scores with the winner in Ink, and that book's picks won-lost in Green and Red. Chips fill two rows and the strip scrolls sideways.
+
 ### Bug
 - **Character:** a broadcast scorebug for one game; the primary action on the page is choosing one.
 - **Shape:** 196 by 72 px, Panel, 6px radius; the Week bug is the same 196 px with "Week" and "Best picks for the week". A mouse wheel over the row scrolls it sideways and its scrollbar always shows.
@@ -190,17 +195,31 @@ Two radii. Small (4px) on pick lines, line cells, the stale badge, bars, focus o
 
 ### Pick Line
 - **Character:** a lower third: who and what on the first line, the numbers on the second.
-- **Layout:** name in 600 with the role (QB1, WR2) in 12 px Muted numerals and the price right-aligned; below it the label and "we say N" in Muted, then the chance and the edge right-aligned in a 44 px column. Edge is Green when positive, Muted otherwise.
-- **In play:** a third line appends the count rolled in (14 px semibold), "so far", the state word in its tone (Ahead and Won Green, Lost Red, Behind Ink, else Muted) and the pace right-aligned.
+- **Layout:** name in 600 with the role and team (RB2 · TB) in 12 px Muted numerals; below it the label, the price, and "we project N" in Muted. Before a count exists the right side is the chance in 17 px numerals over the edge, Teal when positive.
+- **In play and final:** the right side becomes the count rolled in, "now · line N" (or "final · line N" once the game is over), then the pace and the state word as a bordered badge in its tone (Ahead and Won Green, Lost Red, Behind Ink). A 4 px meter runs under the row with a tick at the line. After the game the label reads "we projected N" so the projection sits beside the result. "Final" is only ever said of a finished game.
 - **States:** 8 by 12 px padding, 4px radius; clickable lines go Raised on hover and open the pick brief dialog.
 
 ### Line Cell
 - **Character:** one priced line on the Props board with the engine's side lit.
 - **Shape:** min 148 px wide, Raised, 4px radius, 8 by 10 px padding.
-- **Anatomy:** stat and "we say N" in 12 px Muted; the line in 17 px semibold numerals; both sides beneath in 12 px numerals, the engine's side in Ink semibold (Green when it carries an edge), the other side Dim; in play, the count, pace and a 4 px meter whose fill is Green ahead, Red lost, Ink otherwise.
+- **Anatomy:** stat and "proj N" in 12 px Muted; the line in 17 px semibold numerals; both sides beneath in 12 px numerals, the engine's side in Ink semibold (Teal when it carries an edge), the other side Dim; in play, the count "N now" with the pace, after the game "N final" with Won or Lost, and a 4 px meter whose fill is Green ahead, Red lost, Ink otherwise.
 
 ### Record Strip
-- Five cells across the bottom of the left column: graded, won-lost, win rate with "board said", units (or "no prices" in Dim for a pick'em book), at the close with "beat it". Values in 17 px semibold numerals, captions in Micro Muted. The whole strip is one button that hovers Raised and opens the Record view.
+- Two lines at the bottom of the left column: the book and "this season" with "Full record ›" on the right, then won in Green, lost in Red and the hit rate in 17 px semibold numerals. One button that hovers Raised and opens the Record view, where units and closing line value live.
+
+### Matchup
+- One Panel box above the tabs before and during a game: each quarterback (amber "new starter" badge when he is), the line and total, who is missing per team counted in starters ("0.5 starters on offense, 0.8 on defense", never a percent) with the regulars named, and a mismatch table: what, the side it favors with its value and league rank in Teal, the other side with its rank in Red when it is bottom five.
+
+### Books Result
+- Replaces Matchup once a game is final: the three books side by side, each with its won-lost and every pick as a row of name, label, "proj N" where the projection was saved, the final number, and Won or Lost.
+
+### Markets Table and Simulation
+- Game markets are one table: market with the count of books behind the fair price, side, fair chance, fair price, the chosen book's price or "not offered", edge in Teal when positive, and a Result column once graded. The simulation is a projected score for each team over a two-color split bar in team color with each side's win chance. No histogram.
+
+### Parlay Card
+- Panel, one per tier (Most likely, Risky, Aggressive). Head: tier, kind, "pays +219 · 33.5% to hit", and on the right the state: expected value in Teal before kickoff, Alive (Green) or Dead (Red) in play, units and a Won or Lost badge after. Under it a dot per leg and one sentence: "1 of 2 legs hit · one leg away", "2 of 3 legs still needed", or the leg that killed it and whether he went over or fell short. Before the parlay is settled the same line carries "this tier this season: 4-8". Each leg is a row: tick or cross, player and label, chance, the count, and "Hit" or "Missed, over by 1.5".
+- A row of three season tiles sits above the cards on a game's Parlays tab: won-lost, units, and "hit 33%, we said 36%" per tier.
+- Columns: the cards, the markets and the matchup box go side by side at 1700 px of container and wider so no row is read across an ultrawide.
 
 ### Book Toggle and Tabs
 - The book toggle is three 28 px items inside a 1 px Line Strong border with 2 px padding; the chosen book sits on Raised in Ink, the others in Muted. The game-page tabs sit on a Raised track; the active tab is Panel in Ink and every tab carries its count in 12 px Muted numerals.
@@ -237,7 +256,7 @@ Two radii. Small (4px) on pick lines, line cells, the stale badge, bars, focus o
 ### Don't:
 - **Don't** put a colored accent stripe or tinted left edge on any box.
 - **Don't** use team color on text or as a box fill; it belongs to the team blocks, the 6 px name bar and the possession tick only.
-- **Don't** use amber for anything that is not live or stale, green for anything that is not an edge or a win, red for anything that is not a loss.
+- **Don't** use amber for anything that is not live or stale, teal for anything that is not an edge, green for anything that is not a win, red for anything that is not a loss.
 - **Don't** add a third typeface, an icon set, or a display size; the largest type is the 24 px numeral.
 - **Don't** add a looping animation; the live dot is the one loop.
 - **Don't** arrange the page as odds pills, a bet slip rail or a tab per market.
