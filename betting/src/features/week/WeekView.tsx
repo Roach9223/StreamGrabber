@@ -6,7 +6,7 @@ import { teamCode } from '@/lib/teams'
 import { cn } from '@/lib/utils'
 import { PickBrief } from '@/features/left/PickBrief'
 import { PickLine } from '@/features/left/PickLines'
-import { slipCount, TierCards } from '@/features/game/ParlaysTab'
+import { NoParlay, slipCount, TierCards } from '@/features/game/ParlaysTab'
 
 interface Props { board: Board | undefined; live: LivePayload | undefined; book: BookKey; record: RecordPayload | undefined }
 
@@ -51,11 +51,12 @@ export function WeekView({ board, live, book, record }: Props) {
         )}
       </section>
 
-      {slipCount(week) > 0 && (
+      {(slipCount(week) > 0 || week?.why) && (
         <section aria-label={copy.weekCard} className="flex flex-col gap-2">
           <h3 className="text-xs font-medium uppercase tracking-wide text-muted">{copy.weekCard}</h3>
+          <NoParlay tiers={week} book={book} />
           <TierCards tiers={week} book={book} record={record} />
-          <p className="text-xs text-dim">{copy.weekNotGraded}</p>
+          {slipCount(week) > 0 && <p className="text-xs text-dim">{copy.weekNotGraded}</p>}
         </section>
       )}
 

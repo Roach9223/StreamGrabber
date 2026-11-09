@@ -104,6 +104,14 @@ test('Props: in play a cell shows the count now against the line, never "final"'
   expect(within(cell).getByRole('meter')).toHaveAttribute('aria-valuenow', '1')
 })
 
+test('a book with no parlay in the game keeps the Parlays tab and says why', () => {
+  const game: Game = { ...tbChi, books: { ...tbChi.books, draftkings: { ...tbChi.books.draftkings, tiers: { why: 'No stack in this game has a positive expected return.' } as Game['books']['draftkings']['tiers'] } } }
+  setup(game, 'parlays')
+  expect(screen.getByRole('tab', { name: `${copy.tabs.parlays} 0` })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByText(copy.noParlay(copy.books.draftkings))).toBeInTheDocument()
+  expect(screen.getByText('No stack in this game has a positive expected return.')).toBeInTheDocument()
+})
+
 test('a tab with nothing in it is not drawn', () => {
   const game: Game = { ...tbChi, books: { ...tbChi.books, draftkings: { ...tbChi.books.draftkings, lines: [] } } }
   setup(game)

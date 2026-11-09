@@ -26,7 +26,8 @@ export function GamePage({ game, live, book, record }: Props) {
     game: g.lines?.markets?.length ?? 0,
     parlays: slipCount(gb?.tiers),
   }
-  const have = TABS.filter((t) => counts[t] > 0)
+  // A book with no parlay here still gets the tab: the reason there is none is information.
+  const have = TABS.filter((t) => counts[t] > 0 || (t === 'parlays' && !!gb?.tiers?.why))
   const shown = have.includes(tab) ? tab : have[0]
   return (
     <div className="@container flex flex-col gap-4 p-6">

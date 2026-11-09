@@ -118,10 +118,22 @@ export function TierCards({ tiers, gameId, book, record }: { tiers: Tiers | unde
   )
 }
 
+// No parlay at this book: say so and say why, in the engine's own words.
+export function NoParlay({ tiers, book }: { tiers: Tiers | undefined; book: BookKey }) {
+  if (slipCount(tiers) > 0) return null
+  return (
+    <div className="rounded-md bg-panel px-4 py-3.5">
+      <p className="font-semibold">{copy.noParlay(copy.books[book])}</p>
+      {tiers?.why && <p className="text-sm text-muted">{tiers.why}</p>}
+    </div>
+  )
+}
+
 export function ParlaysTab({ game, book, record }: { game: Game; book: BookKey; record: RecordPayload | undefined }) {
   return (
     <div className="flex flex-col gap-4">
       <ParlayRecord record={record} book={book} />
+      <NoParlay tiers={game.books[book]?.tiers} book={book} />
       <TierCards tiers={game.books[book]?.tiers} gameId={game.game_id} book={book} record={record} />
     </div>
   )

@@ -42,9 +42,12 @@ test('the week parlays show for a book that has them, with the note that they ar
   expect(card).toHaveTextContent(copy.weekNotGraded)
 })
 
-test('a book with no week parlay draws no empty box for it', () => {
+test('a book with no week parlay says so and says why', () => {
   setup('underdog')
-  expect(screen.queryByRole('region', { name: copy.weekCard })).toBeNull()
+  const card = screen.getByRole('region', { name: copy.weekCard })
+  expect(card).toHaveTextContent(copy.noParlay(copy.books.underdog))
+  expect(card).toHaveTextContent(board.books.underdog.week.why!)
+  expect(card).not.toHaveTextContent(copy.weekNotGraded)
 })
 
 test('the games are listed once, on the left, not again here', () => {

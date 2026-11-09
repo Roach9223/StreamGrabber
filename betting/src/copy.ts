@@ -170,5 +170,6 @@ export const copy = {
   legHit: 'Hit',
   legMissed: (over: boolean, by: number) => `Missed, ${over ? 'over' : 'short'} by ${by}`,
   legChance: (p: string) => `${p} chance`,
+  noParlay: (book: string) => `No parlay at ${book} here`,
   weekNotGraded: 'Week parlays are not graded yet.',
 }
