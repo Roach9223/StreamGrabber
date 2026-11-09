@@ -129,3 +129,13 @@ test('moving the selection records the direction for the pane slide', async () =
   await userEvent.click(tabs[3])
   expect(useStore.getState().dir).toBe('left')
 })
+
+test('selecting another game shows that game at once; the 20 s hold does not carry the old game over', async () => {
+  serve()
+  render(<App client={client()} />)
+  await screen.findByRole('tab', { name: /Bills at Vikings/ })
+  await userEvent.click(screen.getByRole('tab', { name: /Rams at Commanders/ }))
+  const left = screen.getByRole('region', { name: 'Picks' })
+  expect(within(left).getByRole('heading', { name: /^Final/ })).toBeInTheDocument()
+  expect(within(left).queryByRole('heading', { name: copy.liveLegs })).toBeNull()
+})

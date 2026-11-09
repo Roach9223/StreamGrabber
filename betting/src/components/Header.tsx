@@ -22,7 +22,7 @@ export function Header({ week, linesPulled, stale, refreshing, onRefresh, canRef
   const set = useStore((s) => s.set)
   const age = linesPulled ? fmtAge((Date.now() - new Date(linesPulled).getTime()) / 60000) : null
   return (
-    <header className="flex h-[60px] shrink-0 items-center gap-5 border-b border-line px-6">
+    <header className="flex min-h-[60px] shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-6 py-2">
       <h1 className="text-xl font-semibold tracking-tight">{copy.title}</h1>
       <p className="flex items-center gap-3 text-sm text-muted">
         {week != null && <span>{copy.week(week)}</span>}

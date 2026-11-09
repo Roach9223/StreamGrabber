@@ -1,5 +1,7 @@
 import type { LiveGame } from '@/api/types'
+import { Button } from '@/components/ui/button'
 import { copy } from '@/copy'
+import { openShell } from '@/lib/shell'
 import { nick, teamColor } from '@/lib/teams'
 import { driveWord } from '@/lib/words'
 
@@ -33,7 +35,10 @@ export function Situation({ live }: { live: LiveGame }) {
           </ul>
         </div>
       )}
-      <p className="px-3 text-xs text-dim">{copy.behindStream}</p>
+      <div className="flex items-center justify-between gap-3 px-3">
+        <p className="text-xs text-dim">{copy.behindStream}</p>
+        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted hover:text-ink" onClick={() => openShell('#/football')}>{copy.footballBoard}</Button>
+      </div>
     </section>
   )
 }

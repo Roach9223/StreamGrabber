@@ -94,3 +94,19 @@ test('the record strip shows five numbers for the book and opens the record view
   await user.click(strip)
   expect(useStore.getState().view).toBe('record')
 })
+
+test('the situation block links out to the Football board through the shell', async () => {
+  const post = vi.fn()
+  vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: post } as unknown as Window)
+  render(<LeftColumn game={ariSea} live={ariSea} book="draftkings" record={record} />)
+  await userEvent.click(screen.getByRole('button', { name: copy.footballBoard }))
+  expect(post).toHaveBeenCalledWith({ type: 'open', hash: '#/football' }, location.origin)
+})
+
+test('a finished game heads its legs Final with the won-lost count, not In play', () => {
+  const nygPhi = live.games.find((g) => g.game_id === '2026_09_NYG_PHI')!
+  render(<LeftColumn game={nygPhi} live={nygPhi} book="draftkings" record={record} />)
+  expect(screen.queryByRole('heading', { name: copy.liveLegs })).toBeNull()
+  expect(screen.getByRole('heading', { name: `${copy.final} 7-3` })).toBeInTheDocument()
+  expect(screen.getByRole('list', { name: copy.final })).toBeInTheDocument()
+})

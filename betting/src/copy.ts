@@ -49,6 +49,7 @@ export const copy = {
   situation: 'Situation',
   hasBall: (team: string) => `${team} have the ball`,
   behindStream: 'Shown 20 s behind the stream',
+  footballBoard: 'Football board',
   lastDrives: 'Last drives',
   driveTouches: 'This drive touches',
   nothingThisDrive: 'None of your legs are on this offense.',

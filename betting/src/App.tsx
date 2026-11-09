@@ -63,8 +63,9 @@ function Shell() {
           <BugRow games={games} live={live.data} book={book} selectedId={selectedId} />
           <main className="@container min-h-0 flex-1">
             <div className="grid h-full grid-cols-1 content-start overflow-y-auto @min-[1100px]:grid-cols-[520px_minmax(0,1fr)] @min-[1100px]:content-stretch @min-[1100px]:overflow-hidden">
+              {/* Keyed by game so the 20 s hold starts fresh on a new game instead of carrying the old one over. */}
               <Pane label="Picks" className="border-b border-line @min-[1100px]:h-full @min-[1100px]:overflow-hidden @min-[1100px]:border-r @min-[1100px]:border-b-0">
-                {selected && <LeftColumn game={selected} live={lv} book={book} record={record.data} />}
+                {selected && <LeftColumn key={selected.game_id} game={selected} live={lv} book={book} record={record.data} />}
               </Pane>
               <Pane label="Game" className="@min-[1100px]:h-full @min-[1100px]:overflow-y-auto">
                 <Slide id={view === 'game' ? `game:${selectedId}` : view} dir={dir}>

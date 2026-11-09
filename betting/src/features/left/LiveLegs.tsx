@@ -34,13 +34,19 @@ export function LiveLegs({ live, book }: Props) {
   const gb = live.books[book]
   const legs = picks(gb?.legs ?? [])
   const lines = gb?.lines ?? []
+  // Once the game is over the legs are graded: the heading says Final and carries the count.
+  const over = live.live?.state === 'post'
+  const title = over ? copy.final : copy.liveLegs
+  const tally = over && gb?.record ? `${gb.record.won}-${gb.record.lost}` : null
   return (
-    <section aria-label={copy.liveLegs} className="flex flex-col gap-2 p-3">
-      <h2 className="px-3 pt-1 text-xs font-medium uppercase tracking-wide text-muted">{copy.liveLegs}</h2>
+    <section aria-label={title} className="flex flex-col gap-2 p-3">
+      <h2 className="px-3 pt-1 text-xs font-medium uppercase tracking-wide text-muted">
+        {title}{tally && <> <span className="num ml-1 normal-case tracking-normal text-ink">{tally}</span></>}
+      </h2>
       {legs.length === 0 ? (
         <p className="px-3 py-2 text-sm">{copy.noPicks}</p>
       ) : (
-        <ul aria-label={copy.liveLegs} className="flex flex-col">
+        <ul aria-label={title} className="flex flex-col">
           {legs.map((l) => (
             <li key={`${l.player_id}-${l.stat}-${l.line}`}>
               <PickLine leg={l} role={roleFor(lines, l)}>
