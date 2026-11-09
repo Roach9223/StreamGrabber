@@ -30,7 +30,7 @@ export interface Line {
   books: number
   flags: string[]
   reasons: string[]
-  other: { side: Side; win: number; price: number | null; edge: number }
+  other: { side: Side; win: number; price: number | null; edge: number } | null // null on a one-way line
   pred: number | null
   stake: number | null
   ok: boolean

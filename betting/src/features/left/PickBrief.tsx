@@ -36,11 +36,11 @@ export function PickBrief({ leg, book, onClose }: Props) {
                   {copy.marketSays(fmtChance(leg.market))}, {copy.modelSays(fmtChance(leg.model ?? leg.win))}. {copy.booksPricing(leg.books)}.
                 </p>
               </Block>
-              <Block title={copy.otherSide}>
+              {leg.other && <Block title={copy.otherSide}>
                 <p className="num">
                   {sideWord(leg.other.side, book)} {leg.line} {fmtPrice(leg.other.price)} · {fmtChance(leg.other.win)} · {fmtEdge(leg.other.edge)}
                 </p>
-              </Block>
+              </Block>}
               {leg.stake != null && <p className="text-xs text-muted">{copy.stake(leg.stake)}</p>}
             </div>
           </>
