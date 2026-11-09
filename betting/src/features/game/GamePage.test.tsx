@@ -1,126 +1,190 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Board, Game, Line } from '@/api/types'
+import type { Board, Game, Line, LiveGame, LivePayload, RecordPayload } from '@/api/types'
 import { copy } from '@/copy'
-import { useStore } from '@/store'
-import { BOARD } from '@/test/fixtures'
+import { tierRecord } from '@/lib/parlay'
+import { useStore, type Tab } from '@/store'
+import { BOARD, LIVE, RECORD } from '@/test/fixtures'
 import { GamePage } from './GamePage'
 
 const board = BOARD as unknown as Board
+const live = LIVE as unknown as LivePayload
+const record = RECORD as unknown as RecordPayload
 const tbChi = board.games.find((g) => g.game_id === '2026_09_TB_CHI')!
+const liveGame = (id: string) => live.games.find((g) => g.game_id === id)!
 
-const setup = (game: Game = tbChi, tab: 'picks' | 'props' | 'game' | 'parlays' = 'picks') => {
-  useStore.setState({ tab, pos: 'all', market: 'all', book: 'draftkings' })
-  render(<GamePage game={game} live={undefined} book="draftkings" board={board} />)
+const setup = (game: Game = tbChi, tab: Tab = 'props', lv?: LiveGame) => {
+  useStore.setState({ tab, pos: 'all', market: 'all', book: 'draftkings', edgesOnly: false })
+  render(<GamePage game={game} live={lv} book="draftkings" record={record} />)
 }
 
 beforeEach(() => localStorage.clear())
 
-test('the tabs carry their counts', () => {
+test('the tabs carry their counts and there is no tab that repeats the picks', () => {
   setup()
-  expect(screen.getByRole('tab', { name: `${copy.tabs.picks} 7` })).toBeInTheDocument()
+  const tabs = within(screen.getByRole('tablist', { name: 'Game page' })).getAllByRole('tab')
+  expect(tabs).toHaveLength(3)
   expect(screen.getByRole('tab', { name: `${copy.tabs.props} 51` })).toBeInTheDocument()
   expect(screen.getByRole('tab', { name: `${copy.tabs.game} 3` })).toBeInTheDocument()
-  const game = Object.values(tbChi.books.draftkings.tiers).filter((t) => t && typeof t === 'object').length
-  const week = Object.values(board.books.draftkings.week).filter((t) => t && typeof t === 'object').length
-  expect(screen.getByRole('tab', { name: `${copy.tabs.parlays} ${game + week}` })).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: `${copy.tabs.parlays} 3` })).toBeInTheDocument()
 })
 
-test('Picks: the tiers with chance, pays, need and stake, and the brief', () => {
+test('Matchup: quarterbacks, the line, who is missing in starters and the mismatches by rank', () => {
   setup()
-  const safe = screen.getByRole('region', { name: copy.tiers.safe })
-  expect(safe).toHaveTextContent('2-leg stack')
-  expect(safe).toHaveTextContent('32.6%')
-  expect(safe).toHaveTextContent('+219')
-  expect(safe).toHaveTextContent('better than +207')
-  expect(safe).toHaveTextContent('Colston Loveland')
-  const brief = screen.getByRole('region', { name: copy.brief })
-  expect(brief).toHaveTextContent('CHI -6')
-  expect(brief).toHaveTextContent('47.5')
-  expect(brief).toHaveTextContent('Baker Mayfield')
-  expect(brief).toHaveTextContent('Caleb Williams')
-  expect(brief).toHaveTextContent('dropbacks blitzed')
-  // The left column already lists the picks, so the tab leads with what is only here: the slips and the brief.
-  const list = screen.getByRole('list', { name: copy.picks })
-  expect(safe.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  expect(brief.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const box = screen.getByRole('region', { name: copy.matchup })
+  expect(box).toHaveTextContent('Baker Mayfield')
+  expect(box).toHaveTextContent('Caleb Williams')
+  expect(box).toHaveTextContent(`CHI -6 · ${copy.total(47.5)}`)
+  // 0.427 is starters' worth of snaps, not a share of the offense.
+  expect(box).toHaveTextContent(copy.startersOut('0.4', '0.6'))
+  expect(box).not.toHaveTextContent('43%')
+  const row = within(box).getByRole('row', { name: /dropbacks blitzed/i })
+  expect(row).toHaveTextContent('CHI 39% #2')
+  expect(row).toHaveTextContent('TB 40% #3')
 })
 
-test('Props: two offenses, away left, with the quarterback, the out load and the slots', () => {
-  setup(tbChi, 'props')
+test('Props: two offenses, away left, with the out load in starters and the slots', () => {
+  setup()
   const cols = screen.getAllByRole('region', { name: /offense$/ })
   expect(cols).toHaveLength(2)
   expect(cols[0]).toHaveAccessibleName('Buccaneers offense')
   expect(cols[1]).toHaveAccessibleName('Bears offense')
-  expect(cols[0]).toHaveTextContent('Baker Mayfield')
-  expect(cols[1]).toHaveTextContent(copy.outLoad('43%'))
+  expect(cols[1]).toHaveTextContent(copy.outLoad('0.4'))
   const slots = within(cols[0]).getAllByRole('listitem').map((li) => li.textContent)
   expect(slots.some((s) => s?.startsWith('QB1'))).toBe(true)
   expect(slots.some((s) => s?.includes('RB2') && s.includes('Kenny Gainwell'))).toBe(true)
   expect(within(cols[0]).getByText(copy.alsoPriced)).toBeInTheDocument()
 })
 
-test('Props: a line cell lights the engine side and goes green on an edge', () => {
-  setup(tbChi, 'props')
+test('Props: a line cell lights the engine side, teal on an edge, and shows our projection', () => {
+  setup()
   const cell = screen.getByRole('group', { name: 'Kenny Gainwell receptions 1.5' })
-  expect(cell).toHaveTextContent('Over')
-  expect(cell).toHaveTextContent('Under')
   expect(cell).toHaveTextContent('+143')
   expect(cell).toHaveTextContent('-183')
+  expect(cell).toHaveTextContent(`${copy.proj} 1.9`)
   const lit = within(cell).getByTestId('lit')
   expect(lit).toHaveTextContent('Under')
-  expect(lit.className).toMatch(/text-green/)
+  expect(lit.className).toMatch(/text-teal/)
+  expect(lit.className).not.toMatch(/text-green/)
+})
+
+test('Props: Edges only keeps the lines with an edge and a man keeps his role', async () => {
+  setup()
+  const all = screen.getAllByRole('group').length
+  const sw = screen.getByRole('button', { name: copy.edgesOnly })
+  expect(sw).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(sw)
+  expect(sw).toHaveAttribute('aria-pressed', 'true')
+  const cells = screen.getAllByRole('group')
+  expect(cells.length).toBeLessThan(all)
+  expect(cells.length).toBe(tbChi.books.draftkings.lines.filter((l) => l.edge > 0).length)
+  for (const c of cells) expect(within(c).getByTestId('lit').className).toMatch(/text-teal/)
+  const gain = screen.getByRole('group', { name: 'Kenny Gainwell receptions 1.5' }).closest('li')!
+  expect(gain).toHaveTextContent('RB2')
 })
 
 test('Props: the position tabs filter the slots', async () => {
-  const user = userEvent.setup()
-  setup(tbChi, 'props')
-  await user.click(screen.getByRole('tab', { name: 'WR' }))
+  setup()
+  await userEvent.click(screen.getByRole('tab', { name: 'WR' }))
   const cols = screen.getAllByRole('region', { name: /offense$/ })
   const slots = within(cols[1]).getAllByRole('listitem').map((li) => li.textContent ?? '')
   expect(slots).toHaveLength(5)
   expect(slots.every((s) => /^WR\d/.test(s))).toBe(true)
 })
 
-test('Props: in play a cell shows the count against the line', () => {
+test('Props: in play a cell shows the count now against the line, never "final"', () => {
   const lines = tbChi.books.draftkings.lines.map((l): Line =>
     l.player === 'Kenny Gainwell' && l.stat === 'receptions' ? { ...l, live: { have: 1, state: 'ahead', pace: 1.2 } } : l,
   )
   const game: Game = { ...tbChi, books: { ...tbChi.books, draftkings: { ...tbChi.books.draftkings, lines } } }
-  setup(game, 'props')
+  setup(game)
   const cell = screen.getByRole('group', { name: 'Kenny Gainwell receptions 1.5' })
-  expect(cell).toHaveTextContent(`1 ${copy.soFar}`)
+  expect(cell).toHaveTextContent(`1 ${copy.now}`)
+  expect(cell).not.toHaveTextContent(copy.finalStat)
   expect(within(cell).getByRole('meter')).toHaveAttribute('aria-valuenow', '1')
 })
 
-test('Props: a book with no lines says so and does not crash', () => {
+test('a tab with nothing in it is not drawn', () => {
   const game: Game = { ...tbChi, books: { ...tbChi.books, draftkings: { ...tbChi.books.draftkings, lines: [] } } }
-  setup(game, 'props')
-  expect(screen.getByText(copy.noLinesYet)).toBeInTheDocument()
+  setup(game)
+  expect(screen.queryByRole('tab', { name: new RegExp(copy.tabs.props) })).toBeNull()
+  expect(screen.getByRole('tab', { name: `${copy.tabs.game} 3` })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('Game: a card per market with fair and book prices, the simulation and who is out', () => {
+test('Game: one table of markets with fair and book prices, and the simulation as a score', () => {
   setup(tbChi, 'game')
-  const ml = screen.getByRole('region', { name: 'Moneyline' })
-  expect(ml).toHaveTextContent('Buccaneers')
-  expect(ml).toHaveTextContent('+236')
-  expect(ml).toHaveTextContent('+220')
-  expect(screen.getByRole('region', { name: 'Spread' })).toHaveTextContent('Bears -6')
-  const sim = screen.getByRole('region', { name: copy.sim })
-  expect(sim).toHaveTextContent('70.2%')
+  const table = screen.getByRole('table', { name: copy.markets })
+  const tb = within(table).getAllByRole('row', { name: /Buccaneers/ })[0]
+  expect(tb).toHaveTextContent('+236')
+  expect(tb).toHaveTextContent('+220')
+  expect(table).toHaveTextContent('Bears -6')
+  expect(within(table).queryByRole('columnheader', { name: copy.result })).toBeNull()
+  const sim = screen.getByRole('region', { name: copy.simTitle })
   expect(sim).toHaveTextContent('27.4')
   expect(sim).toHaveTextContent('21.0')
-  expect(within(sim).getAllByRole('listitem')).toHaveLength(5)
-  const out = screen.getByRole('region', { name: copy.whoIsOut })
-  expect(out).toHaveTextContent('Bears')
-  expect(out).toHaveTextContent('TE')
+  expect(sim).toHaveTextContent(copy.winWord('CHI', '70.2%'))
 })
 
-test('Parlays: the game tiers and the week tiers', () => {
+test('Parlays before kickoff: each tier with its legs, price and how the tier has done this season', () => {
   setup(tbChi, 'parlays')
-  expect(screen.getByRole('region', { name: copy.gameParlays })).toHaveTextContent('2-leg stack')
-  const week = screen.getByRole('region', { name: copy.weekParlays })
-  expect(week).toHaveTextContent('2-leg parlay')
-  expect(week).toHaveTextContent('+237')
-  expect(week).toHaveTextContent('The 2 surest picks on the board')
+  const safe = screen.getByRole('region', { name: copy.tiers.safe })
+  expect(safe).toHaveTextContent('2-leg stack')
+  expect(safe).toHaveTextContent(copy.pays('+219'))
+  expect(safe).toHaveTextContent(copy.toHit('32.6%'))
+  expect(safe).toHaveTextContent('Colston Loveland')
+  const season = tierRecord(record, 'draftkings', 'safe')!
+  expect(safe).toHaveTextContent(copy.tierSoFar(season.won, season.lost))
+  expect(screen.getByRole('region', { name: copy.parlaySeason(copy.books.draftkings) })).toBeInTheDocument()
+})
+
+test('a finished game opens on how every book finished, and its parlays say won or lost and by how much', () => {
+  const g = liveGame('2026_09_DAL_IND')
+  setup(g, 'parlays', g)
+  expect(screen.queryByRole('region', { name: copy.matchup })).toBeNull()
+  const done = screen.getByRole('region', { name: copy.booksFinished })
+  expect(within(done).getAllByRole('group')).toHaveLength(3)
+  expect(within(done).getByRole('group', { name: copy.books.draftkings })).toHaveTextContent(/Won|Lost/)
+  const safe = screen.getByRole('region', { name: copy.tiers.safe })
+  expect(safe).toHaveTextContent('Lost')
+  expect(safe).toHaveTextContent(`${copy.legsHit(1, 2)} · ${copy.oneAway}`)
+  expect(safe).toHaveTextContent(/Missed, (over|short) by [\d.]+/)
+  expect(safe).toHaveTextContent(copy.unitsWord('-1.00'))
+  expect(safe).not.toHaveTextContent('this tier this season')
+  const agg = screen.getByRole('region', { name: copy.tiers.aggressive })
+  expect(agg).toHaveTextContent(`${copy.legsHit(2, 4)} · ${copy.legsMissed(2)}`)
+})
+
+test('a parlay that came in reads Won with its units', () => {
+  const g = liveGame('2026_09_CLE_NO')
+  setup(g, 'parlays', g)
+  const safe = screen.getByRole('region', { name: copy.tiers.safe })
+  expect(safe).toHaveTextContent('Won')
+  expect(safe).toHaveTextContent(copy.legsHit(2, 2))
+  expect(safe).toHaveTextContent(/\+\d+\.\d+ units/)
+})
+
+test('in play a parlay is alive with the legs it still needs, or dead with the leg that killed it', () => {
+  const hou = liveGame('2026_09_HOU_LAC')
+  setup(hou, 'parlays', hou)
+  const safe = screen.getByRole('region', { name: copy.tiers.safe })
+  expect(safe).toHaveTextContent(copy.alive)
+  expect(safe).toHaveTextContent(copy.stillNeeded(2, 2))
+})
+
+test('a dead parlay names the leg that missed', () => {
+  const ari = liveGame('2026_09_ARI_SEA')
+  setup(ari, 'parlays', ari)
+  const value = screen.getByRole('region', { name: copy.tiers.value })
+  expect(value).toHaveTextContent(copy.dead)
+  const killer = ari.books.draftkings.tiers.value!.legs.find((l) => l.live?.state === 'lost')!
+  expect(value).toHaveTextContent(new RegExp(`${killer.player} (went over|fell short)`))
+})
+
+test('a finished game with no lines saved still grades its picks and says why there is no board', () => {
+  const g = JSON.parse(JSON.stringify(liveGame('2026_09_NYG_PHI'))) as LiveGame
+  for (const b of Object.values(g.books)) { b.lines = []; (b as { tiers?: unknown }).tiers = undefined }
+  ;(g as unknown as { lines: null }).lines = null
+  setup(g, 'props', g)
+  expect(screen.getByRole('region', { name: copy.booksFinished })).toBeInTheDocument()
+  expect(screen.getByText(copy.linesNotSaved)).toBeInTheDocument()
 })

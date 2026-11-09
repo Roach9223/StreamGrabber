@@ -3,7 +3,7 @@ import type { BookKey, Position } from '@/api/types'
 import type { Dir } from '@/components/motion'
 
 export type View = 'game' | 'week' | 'record'
-export type Tab = 'picks' | 'props' | 'game' | 'parlays'
+export type Tab = 'props' | 'game' | 'parlays'
 
 export interface State {
   book: BookKey
@@ -12,12 +12,13 @@ export interface State {
   tab: Tab
   pos: 'all' | Position
   market: 'all' | string
+  edgesOnly: boolean
   dir: Dir
   set: (partial: Partial<Omit<State, 'set'>>) => void
 }
 
 const BOOKS: BookKey[] = ['underdog', 'draftkings', 'fanduel']
-const TABS: Tab[] = ['picks', 'props', 'game', 'parlays']
+const TABS: Tab[] = ['props', 'game', 'parlays']
 
 const read = (key: string) => {
   try { return localStorage.getItem(key) } catch { return null }
@@ -33,9 +34,10 @@ export const useStore = create<State>((set) => ({
   book: BOOKS.includes(shellBook as BookKey) ? (shellBook as BookKey) : 'underdog',
   gameId: read('betting.gameId'),
   view: 'game',
-  tab: TABS.includes(savedTab as Tab) ? (savedTab as Tab) : 'picks',
+  tab: TABS.includes(savedTab as Tab) ? (savedTab as Tab) : 'props',
   pos: 'all',
   market: 'all',
+  edgesOnly: false,
   dir: 'right',
   set: (partial) => {
     if (partial.book !== undefined) write('book', partial.book)

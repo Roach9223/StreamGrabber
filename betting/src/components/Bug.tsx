@@ -79,3 +79,37 @@ export function Bug({ game, live, state, count, selected, tabIndex, onSelect, no
     </button>
   )
 }
+
+// A finished game takes a chip, not a bug: the score with the winner in white and the book's picks won-lost.
+export function FinalChip({ game, live, record, selected, tabIndex, onSelect }: {
+  game: Game; live?: LiveGame; record?: { won: number; lost: number }; selected: boolean; tabIndex: number; onSelect: () => void
+}) {
+  const away = teamCode(game.away), home = teamCode(game.home)
+  const a = live?.live?.away.score, h = live?.live?.home.score
+  const awayWon = a != null && h != null && a > h, homeWon = a != null && h != null && h > a
+  const tally = record ? `${record.won}-${record.lost}` : ''
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      aria-label={`${nick(away)} at ${nick(home)}, ${copy.final}${a != null ? `, ${a} to ${h}` : ''}${tally ? `, ${tally}` : ''}`}
+      tabIndex={tabIndex}
+      data-game={game.game_id}
+      onClick={onSelect}
+      className={cn(
+        'num flex h-[33px] w-[146px] shrink-0 items-center gap-1.5 overflow-hidden rounded-sm bg-panel pr-2 text-left text-xs outline-none ring-ink transition-[box-shadow] duration-150',
+        selected ? 'ring-2' : 'hover:bg-raised focus-visible:ring-2',
+      )}
+    >
+      <span className="h-full w-1 shrink-0" style={{ background: `linear-gradient(${teamColor(away).bg} 50%, ${teamColor(home).bg} 50%)` }} aria-hidden />
+      <span className={cn(awayWon ? 'font-bold' : 'text-muted')}>{away} {a ?? ''}</span>
+      <span className={cn(homeWon ? 'font-bold' : 'text-muted')}>{home} {h ?? ''}</span>
+      {record && (
+        <span className="ml-auto shrink-0">
+          <span className="text-green">{record.won}</span><span className="text-muted">-</span><span className={record.lost ? 'text-red' : 'text-muted'}>{record.lost}</span>
+        </span>
+      )}
+    </button>
+  )
+}

@@ -42,7 +42,7 @@ test('shows the page title', async () => {
   expect(screen.getByRole('heading', { name: copy.title })).toHaveClass('sr-only')
 })
 
-test('one bug per game in kickoff order, after the Week bug', async () => {
+test('one bug per game: the week, then in play, up next and finished', async () => {
   serve()
   render(<App client={client()} />)
   await screen.findByRole('tab', { name: /Bills at Vikings/ })
@@ -50,9 +50,10 @@ test('one bug per game in kickoff order, after the Week bug', async () => {
   const tabs = within(row).getAllByRole('tab')
   expect(tabs).toHaveLength(1 + 13 + 2)
   expect(tabs[0]).toHaveAccessibleName(copy.weekBug)
-  expect(tabs[1]).toHaveAccessibleName(/Jaguars at Ravens, Final/)
-  expect(tabs[10]).toHaveAccessibleName(/Texans at Chargers/)
-  expect(tabs[15]).toHaveAccessibleName(/Bills at Vikings/)
+  const at = (re: RegExp) => tabs.findIndex((t) => re.test(t.getAttribute('aria-label') ?? ''))
+  expect(at(/Texans at Chargers/)).toBe(1)
+  expect(at(/Bills at Vikings/)).toBeGreaterThan(at(/Cardinals at Seahawks/))
+  expect(at(/Jaguars at Ravens/)).toBeGreaterThan(at(/Bills at Vikings/))
 })
 
 test('the first game in play is selected at load and ArrowRight moves the selection', async () => {
@@ -137,8 +138,8 @@ test('selecting another game shows that game at once; the 20 s hold does not car
   await screen.findByRole('tab', { name: /Bills at Vikings/ })
   await userEvent.click(screen.getByRole('tab', { name: /Rams at Commanders/ }))
   const left = screen.getByRole('region', { name: 'Picks' })
-  expect(within(left).getByRole('heading', { name: /^Final/ })).toBeInTheDocument()
-  expect(within(left).queryByRole('heading', { name: copy.liveLegs })).toBeNull()
+  expect(within(left).getByRole('heading', { name: new RegExp(`^${copy.yourPicksFinal}`) })).toBeInTheDocument()
+  expect(within(left).queryByRole('heading', { name: copy.yourPicksLive })).toBeNull()
 })
 
 test('a Bet button on the shell board selects that game, even from the week view', async () => {

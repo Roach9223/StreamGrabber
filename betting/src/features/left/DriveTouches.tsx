@@ -3,7 +3,7 @@ import { copy } from '@/copy'
 import { picks } from '@/lib/games'
 import { statShort, stateWord } from '@/lib/words'
 import { cn } from '@/lib/utils'
-import { stateTone } from './LiveLegs'
+import { stateTone } from './PickLines'
 
 // Which of your legs the offense with the ball can move right now.
 export function DriveTouches({ live, book }: { live: LiveGame; book: BookKey }) {

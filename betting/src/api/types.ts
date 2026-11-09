@@ -208,6 +208,7 @@ export interface RecordRow {
   game: string
   kickoff: string
   kind: 'prop' | 'stack'
+  tier?: string
   book: BookKey
   player: string
   label: string

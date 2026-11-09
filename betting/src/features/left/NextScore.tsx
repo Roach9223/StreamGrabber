@@ -4,7 +4,7 @@ import { fmtLine } from '@/lib/format'
 import { picks } from '@/lib/games'
 import { cn } from '@/lib/utils'
 import { stateWord } from '@/lib/words'
-import { stateTone } from './LiveLegs'
+import { stateTone } from './PickLines'
 
 // The total and the spread turn on the next score, and so does any anytime touchdown leg.
 export function NextScore({ live, book }: { live: LiveGame; book: BookKey }) {

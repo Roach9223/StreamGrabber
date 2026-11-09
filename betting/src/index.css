@@ -21,6 +21,7 @@
   --color-dim: #868e97; /* 4.5:1 on the raised surface; #6f7781 failed on every surface */
   --color-amber: #f5b400;
   --color-green: #3ddc84;
+  --color-teal: #22c7d6; /* an edge at the price; green is kept for Won and Ahead */
   --color-red: #ff6b6b;
 
   --radius-sm: 4px;
