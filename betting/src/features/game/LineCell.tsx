@@ -13,7 +13,7 @@ export function LineCell({ line, book, final }: { line: Line; book: BookKey; fin
   const sides: { side: Side; win: number; price: number | null; edge: number }[] = [
     { ...(line.side === 'over' ? line : other), side: 'over' as Side },
     { ...(line.side === 'under' ? line : other), side: 'under' as Side },
-  ].filter((s) => s.price != null || s.win > 0) // an anytime TD has one side priced
+  ].filter((s) => line.other != null || s.side === line.side) // an anytime TD has one side; the other is not made up
   const lv = line.live
   const flash = useFlash(lv?.state)
   const settled = lv && (lv.state === 'won' || lv.state === 'lost' || lv.state === 'push')

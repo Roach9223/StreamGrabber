@@ -95,6 +95,17 @@ test('Props: a line the engine will not bet is tagged, not lit and never teal', 
   expect(cell.innerHTML).not.toMatch(/text-teal/)
 })
 
+test('Props: a one-way line shows the side that is priced and invents no other', () => {
+  const lines = tbChi.books.draftkings.lines.map((l): Line =>
+    l.player === 'Kenny Gainwell' && l.stat === 'receptions' ? { ...l, side: 'over', other: null } : l,
+  )
+  const game: Game = { ...tbChi, books: { ...tbChi.books, draftkings: { ...tbChi.books.draftkings, lines } } }
+  setup(game)
+  const cell = screen.getByRole('group', { name: 'Kenny Gainwell receptions 1.5' })
+  expect(cell).toHaveTextContent('Over')
+  expect(cell).not.toHaveTextContent('Under')
+})
+
 test('Props: the position tabs filter the slots', async () => {
   setup()
   await userEvent.click(screen.getByRole('tab', { name: 'WR' }))
