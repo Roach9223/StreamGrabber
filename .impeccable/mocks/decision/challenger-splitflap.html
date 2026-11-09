@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Split-Flap Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:#2a2d31;color:#e9e7df;font:14px/1.35 'Roboto Condensed',system-ui,sans-serif}
+.app{display:grid;grid-template-columns:200px 1fr;height:900px}
+.rail{background:#1b1d20;padding:18px 14px;display:flex;flex-direction:column;gap:4px;color:#aeb3ba}
+.rail .logo{font-weight:700;font-size:17px;color:#fff;margin-bottom:18px}.rail .logo i{display:inline-block;width:22px;height:22px;background:#f0a500;border-radius:6px;vertical-align:-5px;margin-right:8px}
+.rail small{font-size:11px;letter-spacing:.08em;color:#9ba1aa;margin:14px 0 6px;text-transform:uppercase}
+.rail a{display:block;padding:9px 10px;border-radius:6px}.rail a.on{background:#2f3337;color:#fff}
+.rail .mpv{margin-top:auto;color:#9ba1aa;font-size:12px}
+.main{display:grid;grid-template-rows:60px 1fr;min-width:0}
+.top{display:flex;align-items:center;gap:16px;padding:0 24px;background:#33373c;border-bottom:1px solid #1b1d20}
+.top h1{font-size:20px;font-weight:700;letter-spacing:.04em}.top .when{color:#aeb3ba}
+.seg{display:flex;background:#1b1d20;border-radius:4px;padding:3px;margin-left:auto}.seg b{padding:6px 14px;border-radius:3px;font-weight:500;color:#aeb3ba}.seg b.on{background:#e9e7df;color:#111214}
+.btn{padding:7px 14px;border-radius:4px;background:#1b1d20;color:#e9e7df;font-weight:500}
+.work{display:grid;grid-template-columns:1fr 360px;min-height:0;padding:18px 24px;gap:18px}
+.frame{background:#1f2225;border:1px solid #44494f;border-radius:6px;padding:10px;min-width:0;overflow:hidden;box-shadow:inset 0 1px 0 #55595f}
+.board{display:grid;grid-template-columns:96px 72px 1fr 110px 72px 72px 72px 80px 100px;gap:3px 4px;font-variant-numeric:tabular-nums}
+.board>span{display:flex;align-items:center;height:34px;padding:0 10px;background:#111214;color:#e9e7df;font:500 15px 'Roboto Mono',monospace;letter-spacing:.04em;white-space:nowrap;overflow:hidden;border-radius:2px;box-shadow:inset 0 -1px 0 #000}
+.board>span.h{background:#2a2d31;color:#9ba1aa;font:700 11px 'Roboto Condensed';letter-spacing:.12em;height:26px;box-shadow:none}
+.board>span.g{grid-column:1/-1;background:#2a2d31;color:#e9e7df;font:700 13px 'Roboto Condensed';letter-spacing:.1em;height:28px;box-shadow:none}.board>span.g em{color:#9ba1aa;font-style:normal;font-weight:400;margin-left:12px;letter-spacing:.02em}
+.board>span.r{justify-content:flex-end}
+.board .amber{color:#f0a500}.board .red{color:#c0392b}.board .green{color:#7ad38f}.board .dim{color:#9ba1aa}
+.board>span.sel{box-shadow:inset 0 0 0 1px #e9e7df}
+.board>span.flip{background:linear-gradient(#111214 50%,#0a0b0c 50%)}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel{background:#1f2225;border:1px solid #44494f;border-radius:6px;padding:14px 16px}
+.panel h3{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#9ba1aa;margin-bottom:10px;font-weight:700}
+.panel .big{font:700 30px 'Roboto Mono',monospace;color:#e9e7df;letter-spacing:.02em}.panel .big small{font:400 13px 'Roboto Condensed';color:#9ba1aa;margin-left:8px;letter-spacing:0}
+.panel p{color:#c9cdd3;font-size:13px;line-height:1.5}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:13px;color:#aeb3ba}.kv b{color:#e9e7df;font:500 14px 'Roboto Mono',monospace}
+.sit{font:500 15px 'Roboto Mono',monospace;color:#f0a500;margin-bottom:6px}
+.drv{font-size:12px;color:#9ba1aa;padding:4px 0;border-top:1px solid #33373c}.drv b{color:#c9cdd3;font-weight:500}
+</style></head><body><div class="app">
+<nav class="rail"><div class="logo"><i></i>StreamGrabber</div><a>Home</a><small>Sports</small><a>Football</a><a>Baseball</a><a>Basketball</a><a>Hockey</a><a class="on">Betting</a><small>App</small><a>History</a><a>Settings</a><div class="mpv">● mpv ready</div></nav>
+<div class="main">
+<div class="top"><h1>BETTING</h1><span class="when">Week 9 · Sunday, Nov 8 · lines 3 d old</span><div class="seg"><b>Underdog</b><b class="on">DraftKings</b><b>FanDuel</b></div><span class="btn">Refresh lines</span></div>
+<div class="work">
+<div class="frame"><div class="board">
+<span class="h">GAME</span><span class="h">KICK</span><span class="h">PLAYER</span><span class="h">LINE</span><span class="h">SIDE</span><span class="h">PRICE</span><span class="h">OURS</span><span class="h r">COUNT</span><span class="h">STATE</span>
+<span class="g">ARI AT SEA<em>IN PLAY · 4TH 4:12 · ARI 3 SEA 17</em></span>
+<span>ARI-SEA</span><span class="dim">1:25P</span><span>ALLGEIER RB1</span><span>52.5 RUSH</span><span>OVER</span><span>-115</span><span>55.2</span><span class="r amber flip">48</span><span class="amber">BEHIND</span>
+<span>ARI-SEA</span><span class="dim">1:25P</span><span>VIRGIL WR3</span><span>2.5 REC</span><span>UNDER</span><span>-120</span><span>57.0</span><span class="r">1</span><span class="green">AHEAD</span>
+<span>ARI-SEA</span><span class="dim">1:25P</span><span>WALKER RB1</span><span>17.5 CARR</span><span>UNDER</span><span>-110</span><span>54.0</span><span class="r">14</span><span class="green">AHEAD</span>
+<span class="g">TB AT CHI<em>5:20 PM · FINAL CALL 4:50 · 7 OF 51 LINES · SIM 21-27</em></span>
+<span class="sel">TB-CHI</span><span class="sel">5:20P</span><span class="sel">GAINWELL RB2</span><span class="sel">1.5 REC</span><span class="sel">UNDER</span><span class="sel">+143</span><span class="sel">43.6</span><span class="sel r dim">--</span><span class="sel dim">OPEN</span>
+<span>TB-CHI</span><span>5:20P</span><span>SWIFT RB1</span><span>16.5 CARR</span><span>UNDER</span><span>-108</span><span>54.1</span><span class="r dim">--</span><span class="dim">OPEN</span>
+<span>TB-CHI</span><span>5:20P</span><span>LOVELAND TE1</span><span>5.5 REC</span><span>UNDER</span><span>-127</span><span>58.1</span><span class="r dim">--</span><span class="dim">OPEN</span>
+<span>TB-CHI</span><span>5:20P</span><span>SWIFT RB1</span><span>20.5 RECYD</span><span>UNDER</span><span>-110</span><span>54.2</span><span class="r dim">--</span><span class="dim">OPEN</span>
+<span>TB-CHI</span><span>5:20P</span><span>IRVING RB1</span><span>2.5 REC</span><span>UNDER</span><span>-127</span><span>57.3</span><span class="r dim">--</span><span class="dim">OPEN</span>
+<span>TB-CHI</span><span>5:20P</span><span>IRVING RB1</span><span>15.5 CARR</span><span>UNDER</span><span>-111</span><span>53.3</span><span class="r dim">--</span><span class="dim">OPEN</span>
+<span>TB-CHI</span><span>5:20P</span><span>BURDEN WR3</span><span>5.5 REC</span><span>UNDER</span><span>-135</span><span>58.0</span><span class="r dim">--</span><span class="dim">OPEN</span>
+<span class="g">CLE AT NO<em>FINAL 22-23 · 5 OF 5 WON</em></span>
+<span>CLE-NO</span><span class="dim">10:00A</span><span>KAMARA RB1</span><span>3.5 REC</span><span>UNDER</span><span>-121</span><span>57.7</span><span class="r">3</span><span class="green">WON</span>
+<span>CLE-NO</span><span class="dim">10:00A</span><span>JUDKINS RB1</span><span>16.5 CARR</span><span>UNDER</span><span>-128</span><span>57.2</span><span class="r">15</span><span class="green">WON</span>
+<span>CLE-NO</span><span class="dim">10:00A</span><span>VELE WR2</span><span>3.5 REC</span><span>UNDER</span><span>-112</span><span>53.9</span><span class="r">2</span><span class="green">WON</span>
+<span class="g">RECORD<em>DRAFTKINGS · 46 GRADED · 27-19 · 58.7% · SAID 55.1% · +4.35 U · +0.1% AT THE CLOSE</em></span>
+</div></div>
+<aside class="side">
+<div class="panel"><h3>Selected</h3><div class="big">U 1.5<small>Gainwell receptions, +143</small></div><p style="margin-top:8px">Second back behind Irving, targets on third down. Chicago allows the fewest receptions to backs over the last four games. Line moved 2.5 to 1.5 Thursday.</p><div class="kv" style="margin-top:10px"><span>Our chance</span><b>43.6%</b><span>Break-even</span><b>41.2%</b><span>We say</span><b>1.9</b><span>Snap share</span><b>34%</b></div></div>
+<div class="panel"><h3>In play · ARI at SEA</h3><div class="sit">SEA BALL · 1ST &amp; 10 AT SEA 29</div><p>Timeout #3 by ARZ at 04:12.</p><div class="drv" style="margin-top:8px"><b>Cardinals</b> turnover on downs, 14 plays, 76 yards</div><div class="drv"><b>Seahawks</b> punt, 8 plays, 26 yards</div><div class="drv"><b>Cardinals</b> punt, 6 plays, 13 yards</div></div>
+<div class="panel"><h3>Next kickoff card</h3><div class="kv"><span>Safe · 3 legs</span><b>37.8%</b><span>Value · 4 legs</span><b>17.2%</b><span>Aggressive · 6 legs</span><b>7.9%</b><span>Stake · bankroll</span><b>$10 · $500</b></div></div>
+</aside>
+</div></div></div></body></html>

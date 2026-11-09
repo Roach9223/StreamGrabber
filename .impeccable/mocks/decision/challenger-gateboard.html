@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ticket and Gate Board</title>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:#f6f5f1;color:#15181c;font:14px/1.35 'Public Sans',system-ui,sans-serif}
+.app{display:grid;grid-template-columns:200px 1fr;height:900px}
+.rail{background:#15181c;color:#c9ced6;padding:18px 14px;display:flex;flex-direction:column;gap:4px}
+.rail .logo{font-weight:700;font-size:17px;color:#fff;margin-bottom:18px}.rail .logo i{display:inline-block;width:22px;height:22px;background:#176b3a;border-radius:6px;vertical-align:-5px;margin-right:8px}
+.rail small{font-size:11px;letter-spacing:.08em;color:#7d8590;margin:14px 0 6px;text-transform:uppercase;font-weight:600}
+.rail a{display:block;padding:9px 10px;border-radius:6px}.rail a.on{background:#2a2f36;color:#fff}
+.rail .mpv{margin-top:auto;color:#7d8590;font-size:12px}
+.main{display:grid;grid-template-rows:60px 1fr;min-width:0}
+.top{display:flex;align-items:center;gap:16px;padding:0 24px;border-bottom:1px solid #d9d7cf;background:#fff}
+.top h1{font-size:20px;font-weight:700}.top .when{color:#5b6470}
+.seg{display:flex;background:#ecebe5;border-radius:6px;padding:3px;margin-left:auto}.seg b{padding:6px 14px;border-radius:4px;font-weight:500;color:#5b6470}.seg b.on{background:#15181c;color:#fff}
+.btn{padding:7px 14px;border-radius:6px;background:#15181c;color:#fff;font-weight:500}
+.work{display:grid;grid-template-columns:1fr 400px;min-height:0}
+.boardwrap{padding:18px 24px;min-width:0;overflow:hidden}
+.eyebrow{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#5b6470;margin-bottom:10px;display:flex;justify-content:space-between;font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #d9d7cf;border-radius:8px;overflow:hidden;font-variant-numeric:tabular-nums}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#5b6470;text-align:left;padding:10px 12px;border-bottom:1px solid #d9d7cf;background:#faf9f6;font-weight:600}
+td{padding:9px 12px;border-bottom:1px solid #ecebe5;white-space:nowrap}
+tr.grp td{background:#f0efe9;font-weight:700;color:#15181c;padding:7px 12px;font-size:13px}tr.grp td span{color:#5b6470;font-weight:400;margin-left:10px}
+td.mono{font:500 13px 'JetBrains Mono',monospace}td.r{text-align:right}
+td .st{display:inline-block;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;letter-spacing:.06em}
+.ahead{background:#dff3e6;color:#176b3a}.behind{background:#fde7df;color:#c23b14}.won{background:#176b3a;color:#fff}.lost{background:#e4572e;color:#fff}.open{background:#ecebe5;color:#5b6470}
+tr.flash td{background:#fdeee8;box-shadow:inset 3px 0 0 #e4572e}
+tr.sel td{background:#eef1f6}
+.bar{display:inline-block;width:90px;height:8px;background:#ecebe5;border-radius:4px;vertical-align:middle;overflow:hidden}.bar i{display:block;height:100%;background:#15181c}
+.ticket{background:#fff;border-left:1px solid #d9d7cf;padding:22px 24px;display:flex;flex-direction:column;gap:0}
+.ticket .hd{display:flex;justify-content:space-between;align-items:baseline;padding-bottom:14px;border-bottom:2px dashed #d9d7cf}.ticket .hd b{font-size:18px;font-weight:700}.ticket .hd span{font-size:12px;color:#5b6470}
+.segs{display:grid;grid-template-columns:1fr 1fr;gap:0}.seg2{padding:12px 0;border-bottom:1px solid #ecebe5}.seg2 small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#5b6470;font-weight:600;margin-bottom:4px}.seg2 b{font-size:17px;font-weight:600}.seg2.wide{grid-column:1/-1}
+.seg2 .mono{font:700 24px 'JetBrains Mono',monospace;letter-spacing:.02em}.seg2 .ok{color:#176b3a}
+.why{font-size:13px;color:#39414b;line-height:1.5;padding:12px 0}
+.code{margin-top:auto;padding-top:14px;border-top:2px dashed #d9d7cf;font:700 11px 'JetBrains Mono',monospace;color:#5b6470;letter-spacing:.1em;display:flex;justify-content:space-between}
+.stake{display:flex;gap:10px;padding:12px 0}.stake div{flex:1;background:#f6f5f1;border-radius:6px;padding:8px 10px;font-size:11px;color:#5b6470}.stake div b{display:block;font-size:18px;color:#15181c}
+</style></head><body><div class="app">
+<nav class="rail"><div class="logo"><i></i>StreamGrabber</div><a>Home</a><small>Sports</small><a>Football</a><a>Baseball</a><a>Basketball</a><a>Hockey</a><a class="on">Betting</a><small>App</small><a>History</a><a>Settings</a><div class="mpv">● mpv ready</div></nav>
+<div class="main">
+<div class="top"><h1>Betting</h1><span class="when">Week 9 · Sunday, Nov 8 · lines 3 d old</span><div class="seg"><b>Underdog</b><b class="on">DraftKings</b><b>FanDuel</b></div><span class="btn">Refresh lines</span></div>
+<div class="work">
+<div class="boardwrap"><div class="eyebrow"><span>The board · every pick with an edge, ranked by kickoff then state</span><span>12 final · 1 in play · 2 to come</span></div>
+<table><thead><tr><th>Game</th><th>Player</th><th>Line</th><th>Side</th><th>Price</th><th>Ours</th><th>Edge</th><th>Count</th><th>State</th></tr></thead><tbody>
+<tr class="grp"><td colspan="9">ARI at SEA <span>In play · 4th 4:12 · ARI 3, SEA 17 · frozen 1:14 PM</span></td></tr>
+<tr class="flash"><td>ARI</td><td>Tyler Allgeier · RB1</td><td class="mono">52.5 rush yds</td><td>Over</td><td class="mono">-115</td><td class="r">55.2%</td><td><span class="bar"><i style="width:60%"></i></span></td><td class="mono r">48</td><td><span class="st behind">BEHIND</span></td></tr>
+<tr><td>ARI</td><td>Reggie Virgil · WR3</td><td class="mono">2.5 receptions</td><td>Under</td><td class="mono">-120</td><td class="r">57.0%</td><td><span class="bar"><i style="width:40%"></i></span></td><td class="mono r">1</td><td><span class="st ahead">AHEAD</span></td></tr>
+<tr><td>SEA</td><td>Kenneth Walker · RB1</td><td class="mono">17.5 carries</td><td>Under</td><td class="mono">-110</td><td class="r">54.0%</td><td><span class="bar"><i style="width:35%"></i></span></td><td class="mono r">14</td><td><span class="st ahead">AHEAD</span></td></tr>
+<tr class="grp"><td colspan="9">TB at CHI <span>5:20 PM · final call 4:50 · 7 of 51 lines · we simulate 21 to 27</span></td></tr>
+<tr class="sel"><td>TB</td><td>Kenny Gainwell · RB2</td><td class="mono">1.5 receptions</td><td>Under</td><td class="mono">+143</td><td class="r">43.6%</td><td><span class="bar"><i style="width:100%"></i></span></td><td class="mono r">·</td><td><span class="st open">OPEN</span></td></tr>
+<tr><td>CHI</td><td>D'Andre Swift · RB1</td><td class="mono">16.5 carries</td><td>Under</td><td class="mono">-108</td><td class="r">54.1%</td><td><span class="bar"><i style="width:72%"></i></span></td><td class="mono r">·</td><td><span class="st open">OPEN</span></td></tr>
+<tr><td>CHI</td><td>Colston Loveland · TE1</td><td class="mono">5.5 receptions</td><td>Under</td><td class="mono">-127</td><td class="r">58.1%</td><td><span class="bar"><i style="width:63%"></i></span></td><td class="mono r">·</td><td><span class="st open">OPEN</span></td></tr>
+<tr><td>CHI</td><td>D'Andre Swift · RB1</td><td class="mono">20.5 rec yds</td><td>Under</td><td class="mono">-110</td><td class="r">54.2%</td><td><span class="bar"><i style="width:58%"></i></span></td><td class="mono r">·</td><td><span class="st open">OPEN</span></td></tr>
+<tr><td>TB</td><td>Bucky Irving · RB1</td><td class="mono">2.5 receptions</td><td>Under</td><td class="mono">-127</td><td class="r">57.3%</td><td><span class="bar"><i style="width:40%"></i></span></td><td class="mono r">·</td><td><span class="st open">OPEN</span></td></tr>
+<tr><td>TB</td><td>Bucky Irving · RB1</td><td class="mono">15.5 carries</td><td>Under</td><td class="mono">-111</td><td class="r">53.3%</td><td><span class="bar"><i style="width:23%"></i></span></td><td class="mono r">·</td><td><span class="st open">OPEN</span></td></tr>
+<tr><td>CHI</td><td>Luther Burden III · WR3</td><td class="mono">5.5 receptions</td><td>Under</td><td class="mono">-135</td><td class="r">58.0%</td><td><span class="bar"><i style="width:15%"></i></span></td><td class="mono r">·</td><td><span class="st open">OPEN</span></td></tr>
+<tr class="grp"><td colspan="9">CLE at NO <span>Final · 22 to 23 · 5 of 5 won</span></td></tr>
+<tr><td>NO</td><td>Alvin Kamara · RB1</td><td class="mono">3.5 receptions</td><td>Under</td><td class="mono">-121</td><td class="r">57.7%</td><td><span class="bar"><i style="width:90%"></i></span></td><td class="mono r">3</td><td><span class="st won">WON</span></td></tr>
+<tr><td>CLE</td><td>Quinshon Judkins · RB1</td><td class="mono">16.5 carries</td><td>Under</td><td class="mono">-128</td><td class="r">57.2%</td><td><span class="bar"><i style="width:30%"></i></span></td><td class="mono r">15</td><td><span class="st won">WON</span></td></tr>
+</tbody></table>
+<div class="eyebrow" style="margin-top:16px"><span>Record · DraftKings · 46 picks graded</span><span>27-19 · 58.7% · board said 55.1% · +4.35 units · +0.1% at the close</span></div>
+</div>
+<aside class="ticket"><div class="hd"><b>Kenny Gainwell</b><span>TB · RB2 · 34% of snaps</span></div>
+<div class="segs"><div class="seg2"><small>Line</small><b class="mono">1.5</b></div><div class="seg2"><small>Stat</small><b>Receptions</b></div><div class="seg2"><small>Side</small><b>Under</b></div><div class="seg2"><small>Price</small><b class="mono">+143</b></div><div class="seg2"><small>Our chance</small><b class="ok">43.6%</b></div><div class="seg2"><small>Break-even</small><b>41.2%</b></div><div class="seg2 wide"><small>We say</small><b>1.9 receptions · edge +6.0 points</b></div></div>
+<p class="why">Gainwell is the second back behind Irving and his targets have come on third down. Chicago's defense has allowed the fewest receptions to running backs over the last four games. The line moved from 2.5 to 1.5 on Thursday.</p>
+<div class="stake"><div>Stake<b>$10</b></div><div>To win<b>$14.30</b></div><div>Kelly<b>1.1%</b></div></div>
+<div class="code"><span>DK · WK9 · TB-CHI · 0007</span><span>FROZEN AT FINAL CALL</span></div></aside>
+</div></div></div></body></html>

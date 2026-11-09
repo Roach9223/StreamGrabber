@@ -1,0 +1,87 @@
+{
+  "detector": {
+    "ignoreRules": [
+      "pulsing-dot"
+    ],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "space grotesk",
+        "createdAt": "2026-11-02T00:08:20.500Z"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/assigned.html"
+        ],
+        "createdAt": "2026-11-09T00:51:06.986Z",
+        "reason": "Claude: decision-round sketch, drawn as a skeleton on the serve-question page, never shipped; the build meets the craft floor"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/assigned.html"
+        ],
+        "createdAt": "2026-11-09T00:51:07.432Z",
+        "reason": "Claude: decision-round sketch, drawn as a skeleton on the serve-question page, never shipped; the build meets the craft floor"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/model-pick.html"
+        ],
+        "createdAt": "2026-11-09T00:51:07.832Z",
+        "reason": "Claude: decision-round sketch, drawn as a skeleton on the serve-question page, never shipped; the build meets the craft floor"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/model-pick.html"
+        ],
+        "createdAt": "2026-11-09T00:51:08.294Z",
+        "reason": "Claude: decision-round sketch, drawn as a skeleton on the serve-question page, never shipped; the build meets the craft floor"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-splitflap.html"
+        ],
+        "createdAt": "2026-11-09T00:51:08.788Z",
+        "reason": "Claude: decision-round sketch, drawn as a skeleton on the serve-question page, never shipped; the build meets the craft floor"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/challenger-splitflap.html"
+        ],
+        "createdAt": "2026-11-09T00:51:09.297Z",
+        "reason": "Claude: decision-round sketch, drawn as a skeleton on the serve-question page, never shipped; the build meets the craft floor"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-11-09T00:51:09.762Z",
+        "reason": "Claude: decision-round sketch, drawn as a skeleton on the serve-question page, never shipped; the build meets the craft floor"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/canon.html"
+        ],
+        "createdAt": "2026-11-09T00:51:10.178Z",
+        "reason": "Claude: decision-round sketch, drawn as a skeleton on the serve-question page, never shipped; the build meets the craft floor"
+      }
+    ]
+  }
+}

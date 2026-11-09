@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Broadcast Scorebug</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:#141618;color:#fff;font:14px/1.35 Archivo,system-ui,sans-serif}
+.app{display:grid;grid-template-columns:200px 1fr;height:900px}
+.rail{border-right:1px solid #24282c;padding:18px 14px;display:flex;flex-direction:column;gap:4px;background:#101214}
+.rail .logo{font:700 17px 'Archivo Narrow';margin-bottom:18px}.rail .logo i{display:inline-block;width:22px;height:22px;background:#3ddc84;border-radius:6px;vertical-align:-5px;margin-right:8px}
+.rail small{font:600 11px Archivo;letter-spacing:.08em;color:#8e97a1;margin:14px 0 6px;text-transform:uppercase}
+.rail a{display:block;padding:9px 10px;border-radius:6px;color:#b4bcc5}.rail a.on{background:#1f2327;color:#fff}
+.rail .mpv{margin-top:auto;color:#8e97a1;font-size:12px}
+.main{display:grid;grid-template-rows:60px 92px 1fr;min-width:0}
+.top{display:flex;align-items:center;gap:16px;padding:0 24px;border-bottom:1px solid #24282c}
+.top h1{font:600 20px 'Archivo Narrow'}.top .when{color:#9aa3ad}
+.seg{display:flex;background:#1f2327;border-radius:6px;padding:3px;margin-left:auto}.seg b{padding:6px 14px;border-radius:4px;font-weight:500;color:#b4bcc5}.seg b.on{background:#fff;color:#141618}
+.btn{padding:7px 14px;border-radius:6px;background:#2a2f34;font-weight:500}
+.bugs{display:flex;gap:12px;padding:14px 24px;overflow:hidden;border-bottom:1px solid #24282c;background:#101214}
+.bug{display:grid;grid-template-columns:auto auto auto;align-items:stretch;border-radius:4px;overflow:hidden;background:#1f2327;flex:none}
+.bug .t{display:grid;grid-template-rows:1fr 1fr}.bug .t b{display:flex;align-items:center;gap:8px;padding:0 10px;font:700 15px 'Archivo Narrow';min-width:72px}.bug .t b i{width:5px;height:5px;background:#fff;border-radius:50%;margin-left:auto}
+.bug .s{display:grid;grid-template-rows:1fr 1fr;background:#2a2f34}.bug .s b{display:flex;align-items:center;justify-content:center;padding:0 12px;font:700 20px 'Archivo Narrow';font-variant-numeric:tabular-nums}
+.bug .m{display:flex;flex-direction:column;justify-content:center;padding:0 12px;font-size:12px;color:#9aa3ad;min-width:110px}.bug .m b{color:#fff;font-weight:600}.bug.on .m b{color:#f5b400}
+.bug.sel{outline:2px solid #fff;outline-offset:-2px}
+.work{display:grid;grid-template-columns:520px 1fr;min-height:0}
+.col{padding:18px 24px;min-width:0;border-right:1px solid #24282c}.col:last-child{border:0}
+.eyebrow{font:600 11px Archivo;letter-spacing:.1em;text-transform:uppercase;color:#8e97a1;margin-bottom:10px;display:flex;justify-content:space-between}
+.lt{display:grid;grid-template-columns:6px 1fr auto;gap:0 12px;align-items:center;padding:8px 0;border-top:1px solid #24282c}.lt:first-of-type{border:0}
+.lt i{display:block;height:34px;border-radius:2px}
+.lt .who{font-weight:600;font-size:15px}.lt .who span{display:block;color:#9aa3ad;font-weight:400;font-size:13px;margin-top:2px}
+.lt .num{text-align:right;font:600 20px 'Archivo Narrow';font-variant-numeric:tabular-nums}.lt .num small{display:block;font:500 11px Archivo;color:#9aa3ad;letter-spacing:.06em}
+.lt .ok{color:#3ddc84}.lt .warn{color:#f5b400}
+.tabs{display:flex;gap:6px;margin:0 0 14px}.tabs b{padding:7px 14px;border-radius:6px;background:#1f2327;font-weight:500;color:#b4bcc5}.tabs b.on{background:#fff;color:#141618}.tabs b span{opacity:.6;margin-left:6px}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.team{display:grid;grid-template-columns:8px 1fr;gap:12px;align-items:center;margin-bottom:10px}.team i{height:36px;border-radius:2px}.team b{font:600 17px 'Archivo Narrow'}.team span{display:block;color:#9aa3ad;font-size:12px}
+.slot{background:#1b1f23;border-radius:6px;padding:10px 12px;margin-bottom:8px}.slot .h{display:flex;align-items:center;gap:10px;margin-bottom:8px}.slot .h b{font-size:15px}.slot .h em{font:600 11px Archivo;letter-spacing:.06em;color:#fff;background:#2a2f34;padding:3px 6px;border-radius:3px;font-style:normal}
+.cells{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cell{background:#141618;border-radius:4px;padding:8px 10px}.cell span{font-size:12px;color:#9aa3ad}.cell b{display:block;font:600 22px 'Archivo Narrow';font-variant-numeric:tabular-nums;margin:2px 0 4px}
+.side{display:flex;justify-content:space-between;font-size:12px;color:#8e97a1;padding:3px 6px;border-radius:3px}.side.on{background:#2a2f34;color:#fff}.side.on.go{color:#3ddc84}
+.rec{display:flex;gap:28px;margin-top:18px;padding-top:14px;border-top:1px solid #24282c}.rec div b{display:block;font:600 24px 'Archivo Narrow';font-variant-numeric:tabular-nums}.rec div span{font-size:12px;color:#8e97a1}
+</style></head><body><div class="app">
+<nav class="rail"><div class="logo"><i></i>StreamGrabber</div><a>Home</a><small>Sports</small><a>Football</a><a>Baseball</a><a>Basketball</a><a>Hockey</a><a class="on">Betting</a><small>App</small><a>History</a><a>Settings</a><div class="mpv">● mpv ready</div></nav>
+<div class="main">
+<div class="top"><h1>Betting</h1><span class="when">Week 9 · Sunday, Nov 8 · lines 3 d old</span><div class="seg"><b>Underdog</b><b class="on">DraftKings</b><b>FanDuel</b></div><span class="btn">Refresh lines</span></div>
+<div class="bugs">
+<div class="bug on"><div class="t"><b style="background:#97233f">ARI<i></i></b><b style="background:#002244">SEA</b></div><div class="s"><b>3</b><b>17</b></div><div class="m"><b>4th · 4:12</b>2 of 3 on pace</div></div>
+<div class="bug"><div class="t"><b style="background:#311d00">CLE</b><b style="background:#d3bc8d;color:#111">NO</b></div><div class="s"><b>22</b><b>23</b></div><div class="m"><b>Final</b>5 of 5 won</div></div>
+<div class="bug"><div class="t"><b style="background:#0b2265">NYG</b><b style="background:#004c54">PHI</b></div><div class="s"><b>14</b><b>27</b></div><div class="m"><b>Final</b>3 of 6 won</div></div>
+<div class="bug sel"><div class="t"><b style="background:#d50a0a">TB</b><b style="background:#0b162a">CHI</b></div><div class="s"><b>·</b><b>·</b></div><div class="m"><b>5:20 PM</b>7 picks · final call 4:50</div></div>
+<div class="bug"><div class="t"><b style="background:#00338d">BUF</b><b style="background:#4f2683">MIN</b></div><div class="s"><b>·</b><b>·</b></div><div class="m"><b>Mon 5:15</b>lines Monday</div></div>
+</div>
+<div class="work">
+<section class="col"><div class="eyebrow"><span>Picks with an edge · TB at CHI</span><span>7 of 51 lines</span></div>
+<div class="lt"><i style="background:#d50a0a"></i><div class="who">Kenny Gainwell · RB2<span>Under 1.5 receptions +143 · we say 1.9</span></div><div class="num ok">43.6%<small>+6.0 EDGE</small></div></div>
+<div class="lt"><i style="background:#c83803"></i><div class="who">D'Andre Swift · RB1<span>Under 16.5 carries -108 · we say 15.0</span></div><div class="num ok">54.1%<small>+4.3 EDGE</small></div></div>
+<div class="lt"><i style="background:#c83803"></i><div class="who">Colston Loveland · TE1<span>Under 5.5 receptions -127 · we say 4.9</span></div><div class="num ok">58.1%<small>+3.8 EDGE</small></div></div>
+<div class="lt"><i style="background:#c83803"></i><div class="who">D'Andre Swift · RB1<span>Under 20.5 receiving yards -110 · we say 17.8</span></div><div class="num ok">54.2%<small>+3.5 EDGE</small></div></div>
+<div class="lt"><i style="background:#d50a0a"></i><div class="who">Bucky Irving · RB1<span>Under 2.5 receptions -127 · we say 2.1</span></div><div class="num">57.3%<small>+2.4 EDGE</small></div></div>
+<div class="lt"><i style="background:#d50a0a"></i><div class="who">Bucky Irving · RB1<span>Under 15.5 carries -111 · we say 17.5</span></div><div class="num">53.3%<small>+1.4 EDGE</small></div></div>
+<div class="eyebrow" style="margin-top:22px"><span>In play · ARI at SEA</span><span>frozen 1:14 PM</span></div>
+<div class="lt"><i style="background:#97233f"></i><div class="who">Tyler Allgeier · RB1<span>Over 52.5 rushing yards · 48 so far</span></div><div class="num warn">48<small>BEHIND</small></div></div>
+<div class="lt"><i style="background:#97233f"></i><div class="who">Reggie Virgil · WR3<span>Under 2.5 receptions · 1 so far</span></div><div class="num ok">1<small>AHEAD</small></div></div>
+<div class="rec"><div><b>46</b><span>graded</span></div><div><b>27-19</b><span>won-lost</span></div><div><b class="ok" style="color:#3ddc84">58.7%</b><span>win rate</span></div><div><b>+4.35</b><span>units</span></div><div><b>+0.1%</b><span>at the close</span></div></div>
+</section>
+<section class="col"><div class="tabs"><b>Picks<span>7</span></b><b class="on">Props<span>51</span></b><b>Game<span>3</span></b><b>Parlays<span>3</span></b></div>
+<div class="board">
+<div><div class="team"><i style="background:#d50a0a"></i><div><b>Buccaneers offense</b><span>Baker Mayfield at quarterback · Away · no regular missing</span></div></div>
+<div class="slot"><div class="h"><em>QB1</em><b>Baker Mayfield</b><span style="color:#9aa3ad;font-size:12px">96% of snaps</span></div><div class="cells"><div class="cell"><span>Passing yards</span><b>213.5</b><div class="side">Over 50% · -113</div><div class="side on">Under 50% · -111</div></div><div class="cell"><span>Passing TDs</span><b>1.5</b><div class="side">Over 39% · +123</div><div class="side on">Under 61% · -157</div></div></div></div>
+<div class="slot"><div class="h"><em>RB1</em><b>Bucky Irving</b><span style="color:#9aa3ad;font-size:12px">61% of snaps</span></div><div class="cells"><div class="cell"><span>Carries</span><b>15.5</b><div class="side">Over 47%</div><div class="side on go">Under 53% · -111</div></div><div class="cell"><span>Receptions</span><b>2.5</b><div class="side">Over 43%</div><div class="side on go">Under 57% · -127</div></div></div></div></div>
+<div><div class="team"><i style="background:#c83803"></i><div><b>Bears offense</b><span>Caleb Williams at quarterback · Home · 0.4 starters' worth out</span></div></div>
+<div class="slot"><div class="h"><em>QB1</em><b>Caleb Williams</b><span style="color:#9aa3ad;font-size:12px">97% of snaps</span></div><div class="cells"><div class="cell"><span>Passing yards</span><b>245.5</b><div class="side on">Over 50% · -111</div><div class="side">Under 50% · -113</div></div><div class="cell"><span>Rushing yards</span><b>19.5</b><div class="side">Over 47%</div><div class="side on">Under 53% · -118</div></div></div></div>
+<div class="slot"><div class="h"><em>RB1</em><b>D'Andre Swift</b><span style="color:#9aa3ad;font-size:12px">70% of snaps</span></div><div class="cells"><div class="cell"><span>Carries</span><b>16.5</b><div class="side">Over 46%</div><div class="side on go">Under 54% · -108</div></div><div class="cell"><span>Receiving yards</span><b>20.5</b><div class="side">Over 46%</div><div class="side on go">Under 54% · -110</div></div></div></div></div>
+</div></section>
+</div></div></div></body></html>

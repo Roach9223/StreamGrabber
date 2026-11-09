@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Category standard</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:#0b1220;color:#fff;font:14px/1.35 'Segoe UI',system-ui,sans-serif}
+.app{display:grid;grid-template-columns:200px 1fr;height:900px}
+.rail{background:#0b1220;border-right:1px solid #1e293b;padding:18px 14px;display:flex;flex-direction:column;gap:4px;color:#94a3b8}
+.rail .logo{font-weight:700;font-size:17px;color:#fff;margin-bottom:18px}.rail .logo i{display:inline-block;width:22px;height:22px;background:#22c55e;border-radius:6px;vertical-align:-5px;margin-right:8px}
+.rail small{font-size:11px;letter-spacing:.08em;color:#7c8aa0;margin:14px 0 6px;text-transform:uppercase;font-weight:600}
+.rail a{display:block;padding:9px 10px;border-radius:8px}.rail a.on{background:#1e293b;color:#fff}
+.rail .mpv{margin-top:auto;color:#7c8aa0;font-size:12px}
+.main{display:grid;grid-template-rows:60px 48px 1fr;min-width:0}
+.top{display:flex;align-items:center;gap:16px;padding:0 24px;border-bottom:1px solid #1e293b}
+.top h1{font-size:20px;font-weight:700}.top .when{color:#94a3b8}
+.seg{display:flex;background:#111a2e;border-radius:8px;padding:3px;margin-left:auto}.seg b{padding:6px 14px;border-radius:6px;font-weight:500;color:#94a3b8}.seg b.on{background:#22c55e;color:#052e16}
+.btn{padding:7px 14px;border-radius:8px;background:#1e293b;font-weight:500}
+.tabs{display:flex;gap:4px;padding:8px 24px 0;border-bottom:1px solid #1e293b}.tabs b{padding:8px 14px;font-weight:500;color:#94a3b8;border-bottom:2px solid transparent}.tabs b.on{color:#fff;border-color:#22c55e}
+.work{display:grid;grid-template-columns:1fr 340px;min-height:0}
+.grid{padding:18px 24px;display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start;min-width:0}
+.tile{background:#111a2e;border:1px solid #1e293b;border-radius:12px;padding:14px}
+.tile .hd{display:flex;justify-content:space-between;color:#94a3b8;font-size:12px;margin-bottom:10px}.tile .hd b{color:#f59e0b;font-weight:600}
+.row{display:grid;grid-template-columns:1fr 92px 92px 92px;gap:8px;align-items:center;padding:6px 0}.row .t{font-weight:600}.row .t span{color:#94a3b8;font-weight:400;margin-left:8px;font-size:12px}
+.row.h{color:#7c8aa0;font-size:11px;text-transform:uppercase;letter-spacing:.06em;padding:0 0 4px}.row.h span{text-align:center}
+.pill{background:#1e293b;border-radius:8px;padding:8px 6px;text-align:center;font-size:13px}.pill small{display:block;color:#94a3b8;font-size:11px}.pill.on{background:#14532d;color:#86efac;outline:1px solid #22c55e}.pill.on small{color:#bbf7d0}
+.props{grid-column:1/-1;background:#111a2e;border:1px solid #1e293b;border-radius:12px;padding:14px}
+.props h3{font-size:14px;margin-bottom:10px;display:flex;justify-content:space-between}.props h3 span{color:#94a3b8;font-weight:400;font-size:12px}
+.prow{display:grid;grid-template-columns:1fr 120px 120px 120px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #1e293b}.prow .t{font-weight:600}.prow .t span{display:block;color:#94a3b8;font-weight:400;font-size:12px}
+.slip{background:#111a2e;border-left:1px solid #1e293b;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.slip h3{font-size:14px;display:flex;justify-content:space-between}.slip h3 span{color:#94a3b8;font-weight:400;font-size:12px}
+.leg{background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:10px 12px}.leg b{display:block;font-size:14px}.leg span{color:#94a3b8;font-size:12px}.leg em{float:right;font-style:normal;color:#86efac;font-weight:600}
+.total{margin-top:auto;border-top:1px solid #1e293b;padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;color:#94a3b8;font-size:12px}.total b{display:block;color:#fff;font-size:20px}
+.cta{grid-column:1/-1;background:#22c55e;color:#052e16;border-radius:10px;padding:12px;text-align:center;font-weight:700}
+</style></head><body><div class="app">
+<nav class="rail"><div class="logo"><i></i>StreamGrabber</div><a>Home</a><small>Sports</small><a>Football</a><a>Baseball</a><a>Basketball</a><a>Hockey</a><a class="on">Betting</a><small>App</small><a>History</a><a>Settings</a><div class="mpv">● mpv ready</div></nav>
+<div class="main">
+<div class="top"><h1>Betting</h1><span class="when">Week 9 · Sunday, Nov 8</span><div class="seg"><b>Underdog</b><b class="on">DraftKings</b><b>FanDuel</b></div><span class="btn">Refresh lines</span></div>
+<div class="tabs"><b class="on">Games</b><b>Live</b><b>Player props</b><b>Parlays</b><b>My record</b></div>
+<div class="work">
+<div class="grid">
+<div class="tile"><div class="hd"><span>Sun 5:20 PM · NBC</span><b>Final call in 55 min</b></div><div class="row h"><span></span><span>Spread</span><span>Total</span><span>Money</span></div><div class="row"><div class="t">Buccaneers<span>5-3</span></div><div class="pill">+6<small>-108</small></div><div class="pill">O 47.5<small>-108</small></div><div class="pill">+220</div></div><div class="row"><div class="t">Bears<span>5-3</span></div><div class="pill">-6<small>-112</small></div><div class="pill">U 47.5<small>-112</small></div><div class="pill">-270</div></div></div>
+<div class="tile"><div class="hd"><span>Mon 5:15 PM · ESPN</span><span>Lines Monday</span></div><div class="row h"><span></span><span>Spread</span><span>Total</span><span>Money</span></div><div class="row"><div class="t">Bills</div><div class="pill">—</div><div class="pill">—</div><div class="pill">—</div></div><div class="row"><div class="t">Vikings</div><div class="pill">—</div><div class="pill">—</div><div class="pill">—</div></div></div>
+<div class="tile"><div class="hd"><span>Live · 4th 4:12</span><b style="color:#ef4444">● LIVE</b></div><div class="row h"><span></span><span>Spread</span><span>Total</span><span>Money</span></div><div class="row"><div class="t">Cardinals<span>3</span></div><div class="pill">+14.5</div><div class="pill">O 22.5</div><div class="pill">+1800</div></div><div class="row"><div class="t">Seahawks<span>17</span></div><div class="pill">-14.5</div><div class="pill">U 22.5</div><div class="pill">-5000</div></div></div>
+<div class="tile"><div class="hd"><span>Final</span><span>5 of 5 won</span></div><div class="row"><div class="t">Browns<span>22</span></div><div class="pill">+4.5</div><div class="pill">O 43.5</div><div class="pill">+185</div></div><div class="row"><div class="t">Saints<span>23</span></div><div class="pill on">-4.5</div><div class="pill">U 43.5</div><div class="pill on">-225</div></div></div>
+<div class="props"><h3>Player props · Buccaneers at Bears<span>51 lines · 7 with an edge</span></h3>
+<div class="prow"><div class="t">Kenny Gainwell<span>TB · RB · Receptions</span></div><div class="pill">O 1.5<small>-180</small></div><div class="pill on">U 1.5<small>+143 · 43.6%</small></div><div class="pill">we say 1.9</div></div>
+<div class="prow"><div class="t">D'Andre Swift<span>CHI · RB · Carries</span></div><div class="pill">O 16.5<small>-112</small></div><div class="pill on">U 16.5<small>-108 · 54.1%</small></div><div class="pill">we say 15.0</div></div>
+<div class="prow"><div class="t">Colston Loveland<span>CHI · TE · Receptions</span></div><div class="pill">O 5.5<small>+102</small></div><div class="pill on">U 5.5<small>-127 · 58.1%</small></div><div class="pill">we say 4.9</div></div>
+<div class="prow"><div class="t">Baker Mayfield<span>TB · QB · Passing yards</span></div><div class="pill">O 213.5<small>-113</small></div><div class="pill">U 213.5<small>-111</small></div><div class="pill">we say 222.1</div></div>
+</div></div>
+<aside class="slip"><h3>Bet slip<span>Safe · 3 legs</span></h3><div class="leg"><em>54.1%</em><b>D'Andre Swift U 16.5 carries</b><span>-108 · TB at CHI</span></div><div class="leg"><em>58.1%</em><b>Colston Loveland U 5.5 rec</b><span>-127 · TB at CHI</span></div><div class="leg"><em>57.3%</em><b>Bucky Irving U 2.5 rec</b><span>-127 · TB at CHI</span></div><div class="total"><div>Stake<b>$10</b></div><div>To win<b>$58</b></div><div>Chance<b>37.8%</b></div><div>Pays<b>5.8 to 1</b></div><div class="cta">Copy slip</div></div></aside>
+</div></div></div></body></html>
