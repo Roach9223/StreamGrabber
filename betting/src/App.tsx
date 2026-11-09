@@ -11,6 +11,8 @@ import { copy } from '@/copy'
 import { allGames, defaultGame, liveFor } from '@/lib/games'
 import { GamePage } from '@/features/game/GamePage'
 import { LeftColumn } from '@/features/left/LeftColumn'
+import { RecordView } from '@/features/record/RecordView'
+import { WeekView } from '@/features/week/WeekView'
 import { useStore } from '@/store'
 
 function Shell() {
@@ -65,7 +67,9 @@ function Shell() {
               </Pane>
               <Pane label="Game" className="@min-[1100px]:h-full @min-[1100px]:overflow-y-auto">
                 {view === 'week' ? (
-                  <h2 className="p-6 text-lg font-semibold">{copy.weekBug}</h2>
+                  <WeekView board={board.data} live={live.data} book={book} />
+                ) : view === 'record' ? (
+                  <RecordView record={record.data} book={book} />
                 ) : selected ? (
                   <GamePage game={selected} live={lv} book={book} board={board.data} />
                 ) : null}

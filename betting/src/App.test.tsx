@@ -106,3 +106,14 @@ test('a failed Refresh toasts the error', async () => {
   await user.click(await screen.findByRole('button', { name: copy.refresh }))
   expect(await screen.findByText('The lines service said no.')).toBeInTheDocument()
 })
+
+test('the Week bug opens the week view and the record strip opens the record', async () => {
+  serve()
+  render(<App client={client()} />)
+  await screen.findByRole('tab', { name: /Bills at Vikings/ })
+  await userEvent.click(screen.getByRole('tab', { name: copy.weekBug }))
+  expect(await screen.findByRole('region', { name: copy.bestPicks })).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: copy.record }))
+  expect(await screen.findByRole('heading', { name: copy.record })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: copy.kinds.prop })).toBeInTheDocument()
+})
