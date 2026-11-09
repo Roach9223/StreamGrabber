@@ -5,3 +5,4 @@ build/
 .playwright-mcp/
 source-assets/
 CLAUDE.local.md
+.superpowers/
