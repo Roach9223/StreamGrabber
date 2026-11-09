@@ -77,10 +77,22 @@ test('Props: Edges only keeps the lines with an edge and a man keeps his role', 
   expect(sw).toHaveAttribute('aria-pressed', 'true')
   const cells = screen.getAllByRole('group')
   expect(cells.length).toBeLessThan(all)
-  expect(cells.length).toBe(tbChi.books.draftkings.lines.filter((l) => l.edge > 0).length)
+  expect(cells.length).toBe(tbChi.books.draftkings.lines.filter((l) => l.edge > 0 && l.ok).length)
   for (const c of cells) expect(within(c).getByTestId('lit').className).toMatch(/text-teal/)
   const gain = screen.getByRole('group', { name: 'Kenny Gainwell receptions 1.5' }).closest('li')!
   expect(gain).toHaveTextContent('RB2')
+})
+
+test('Props: a line the engine will not bet is tagged, not lit and never teal', () => {
+  const lines = tbChi.books.draftkings.lines.map((l): Line =>
+    l.player === 'Kenny Gainwell' && l.stat === 'receptions' ? { ...l, ok: false, flags: ['Long shot.'] } : l,
+  )
+  const game: Game = { ...tbChi, books: { ...tbChi.books, draftkings: { ...tbChi.books.draftkings, lines } } }
+  setup(game)
+  const cell = screen.getByRole('group', { name: 'Kenny Gainwell receptions 1.5' })
+  expect(cell).toHaveTextContent(copy.notAPick)
+  expect(within(cell).queryByTestId('lit')).toBeNull()
+  expect(cell.innerHTML).not.toMatch(/text-teal/)
 })
 
 test('Props: the position tabs filter the slots', async () => {

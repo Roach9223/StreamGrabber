@@ -137,6 +137,7 @@ export const copy = {
 
   // Props board.
   edgesOnly: 'Edges only',
+  notAPick: 'not a pick',
   noEdges: 'No line here carries an edge.',
   proj: 'proj',
 

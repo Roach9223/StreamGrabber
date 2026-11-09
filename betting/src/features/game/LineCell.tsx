@@ -18,21 +18,27 @@ export function LineCell({ line, book, final }: { line: Line; book: BookKey; fin
   const flash = useFlash(lv?.state)
   const settled = lv && (lv.state === 'won' || lv.state === 'lost' || lv.state === 'push')
   const done = final || settled
+  // The engine prices this line but will not bet it: one-way price, long shot, too few books, a line
+  // most books do not hang. It is shown for the price, so nothing is lit and nothing is teal.
+  const skip = line.ok === false
   return (
     <div role="group" data-flash={flash ?? undefined} aria-label={`${line.player} ${statWord(line.stat).toLowerCase()} ${line.line}`} className="flex min-w-[148px] flex-col gap-1 rounded-sm bg-raised px-2.5 py-2">
       <div className="flex items-baseline justify-between gap-2 text-xs text-muted">
         <span>{statShort(line.stat)}</span>
         {line.pred != null && <span className="num">{copy.proj} {fmtLine(line.pred, 1)}</span>}
       </div>
-      <div className="num text-lg font-semibold leading-none">{line.line}</div>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="num text-lg font-semibold leading-none">{line.line}</span>
+        {skip && <span title={line.flags?.join(' ')} className="text-2xs uppercase tracking-wide text-dim">{copy.notAPick}</span>}
+      </div>
       <div className="flex flex-col gap-0.5 text-xs">
         {sides.map((s) => {
           const lit = s.side === line.side
           return (
             <div
               key={s.side}
-              data-testid={lit ? 'lit' : undefined}
-              className={cn('num flex items-baseline justify-between gap-2', lit ? (s.edge > 0 ? 'text-teal font-semibold' : 'text-ink font-semibold') : 'text-dim')}
+              data-testid={lit && !skip ? 'lit' : undefined}
+              className={cn('num flex items-baseline justify-between gap-2', skip ? 'text-muted' : lit ? (s.edge > 0 ? 'text-teal font-semibold' : 'text-ink font-semibold') : 'text-dim')}
             >
               <span>{sideWord(s.side, book)}</span>
               <span>{fmtChance(s.win)}</span>

@@ -14,7 +14,7 @@ export function PropsTab({ game, book, final }: { game: Game; book: BookKey; fin
   const set = useStore((s) => s.set)
   const all = game.books[book]?.lines ?? []
   // Roles come from every priced line, so a man keeps his slot when the list is cut to edges.
-  const lines = edgesOnly ? all.filter((l) => l.edge > 0) : all
+  const lines = edgesOnly ? all.filter((l) => l.edge > 0 && l.ok !== false) : all
   const away = teamCode(game.away), home = teamCode(game.home)
   return (
     <div className="flex flex-col gap-4">
