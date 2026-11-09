@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+@import '@fontsource/archivo/400.css';
+@import '@fontsource/archivo/500.css';
+@import '@fontsource/archivo/600.css';
+@import '@fontsource/archivo-narrow/500.css';
+@import '@fontsource/archivo-narrow/600.css';
+@import '@fontsource/archivo-narrow/700.css';
+
+/* Direction contract tokens: a broadcast scorebug for your own bets. */
+@theme {
+  --font-sans: 'Archivo', system-ui, sans-serif;
+  --font-num: 'Archivo Narrow', 'Arial Narrow', sans-serif;
+
+  --color-ground: #141618;
+  --color-panel: #1b1f23;
+  --color-raised: #22272c;
+  --color-line: #24282c;
+  --color-line-strong: #343a40;
+  --color-ink: #ffffff;
+  --color-muted: #9aa3ad;
+  --color-dim: #6f7781;
+  --color-amber: #f5b400;
+  --color-green: #3ddc84;
+  --color-red: #ff6b6b;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: var(--radius-sm); }
+  ::selection { background: var(--color-amber); color: #111; }
+}

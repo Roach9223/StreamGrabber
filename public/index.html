@@ -109,16 +109,17 @@
 
     <!-- Betting: only reachable while a local betting engine answers -->
     <section class="view" id="view-betting" hidden>
-      <div class="mode">
+      <iframe id="betting-frame" src="/betting/index.html" title="Betting"></iframe>
+      <div class="mode" hidden>
         <div class="books" role="group" aria-label="Which book"></div>
         <div class="right">
           <button class="btn small" id="bets-refresh" type="button" title="Pull fresh lines for the games in the next kickoff window">Refresh lines</button>
           <button class="btn small ghost" id="bets-refresh-all" type="button" title="Pull fresh lines for every game this week">All games</button>
         </div>
       </div>
-      <div id="bets-strip" class="strip"></div>
-      <div id="bets-status" class="status" role="status" aria-live="polite"></div>
-      <div id="bets"></div>
+      <div id="bets-strip" class="strip" hidden></div>
+      <div id="bets-status" class="status" role="status" aria-live="polite" hidden></div>
+      <div id="bets" hidden></div>
     </section>
 
     <!-- History -->

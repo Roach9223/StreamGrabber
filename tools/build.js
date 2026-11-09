@@ -39,6 +39,9 @@ const findBase = () => (fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).find(
     console.log('no icon.ico yet, rendering one');
     execFileSync(process.execPath, [path.join(__dirname, 'make-icon.js')], { stdio: 'inherit' });
   }
+  // The Betting page is a Vite app; build it into public/betting first so pkg bundles it.
+  console.log('betting: bun run build');
+  execFileSync('bun', ['run', 'build'], { cwd: path.join(ROOT, 'betting'), stdio: 'inherit', shell: true });
   // Clear dist. The folder itself cannot go while a running StreamGrabber.exe
   // has it as its working directory, so then clear what is inside instead.
   try { fs.rmSync(dist, { recursive: true, force: true }); }
