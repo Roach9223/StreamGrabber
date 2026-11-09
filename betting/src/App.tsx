@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
-import { useBoard, useHealth, useLive, useRefresh } from '@/api/queries'
+import { useBoard, useHealth, useLive, useRecord, useRefresh } from '@/api/queries'
 import { BugRow } from '@/components/BugRow'
 import { Empty } from '@/components/Empty'
 import { Header } from '@/components/Header'
 import { Pane } from '@/components/Pane'
 import { copy } from '@/copy'
-import { allGames, bugCount, defaultGame, liveFor } from '@/lib/games'
+import { allGames, defaultGame, liveFor } from '@/lib/games'
+import { LeftColumn } from '@/features/left/LeftColumn'
 import { useStore } from '@/store'
 
 function Shell() {
@@ -16,6 +17,7 @@ function Shell() {
   const up = !!health.data?.up && health.data.ok
   const board = useBoard(up)
   const live = useLive(up)
+  const record = useRecord(up)
   const refresh = useRefresh()
   const { book, gameId, view, set } = useStore()
 
@@ -57,10 +59,8 @@ function Shell() {
           <BugRow games={games} live={live.data} book={book} selectedId={selectedId} />
           <main className="@container min-h-0 flex-1">
             <div className="grid h-full grid-cols-1 content-start overflow-y-auto @min-[1100px]:grid-cols-[520px_minmax(0,1fr)] @min-[1100px]:content-stretch @min-[1100px]:overflow-hidden">
-              <Pane label="Picks" className="border-b border-line @min-[1100px]:h-full @min-[1100px]:overflow-y-auto @min-[1100px]:border-r @min-[1100px]:border-b-0">
-                {selected && (
-                  <div className="p-6 text-sm text-muted">{bugCount(selected, book, lv)}</div>
-                )}
+              <Pane label="Picks" className="border-b border-line @min-[1100px]:h-full @min-[1100px]:overflow-hidden @min-[1100px]:border-r @min-[1100px]:border-b-0">
+                {selected && <LeftColumn game={selected} live={lv} book={book} record={record.data} />}
               </Pane>
               <Pane label="Game" className="@min-[1100px]:h-full @min-[1100px]:overflow-y-auto">
                 {view === 'week' ? (

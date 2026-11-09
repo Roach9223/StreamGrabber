@@ -56,3 +56,7 @@ export function orderSlots(lines: Line[], position?: Position): Slots {
 
 export const roleOf = (slots: Slots, player: string) =>
   [...slots.starters, ...slots.alsoPriced].find((s) => s.player === player)?.slot ?? ''
+
+// A player's slot on his own offense: QB1, RB2, WR3 and so on.
+export const roleFor = (lines: Line[], leg: { team: string; player: string }) =>
+  roleOf(orderSlots(lines.filter((l) => l.team === leg.team)), leg.player)
