@@ -47,6 +47,8 @@
     $('views').scrollTop = 0;
   };
   window.addEventListener('hashchange', route);
+  // The Betting iframe asks for a view by hash: {type:'open', hash:'#/football'}.
+  window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'open' && /^#\/[a-z]+$/.test(String(e.data.hash))) location.hash = e.data.hash; });
   $('top-date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
   // ---- now playing (dock)
