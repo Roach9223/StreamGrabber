@@ -24,7 +24,7 @@ export function Offense({ game, team, lines, book, pos, home }: Props) {
   return (
     <section aria-label={copy.offense(name)} className="flex min-w-0 flex-col gap-3">
       <header className="flex flex-col gap-1.5">
-        <div className="h-1.5 rounded-sm" style={{ background: c.bg }} aria-hidden />
+        <div className="bar-in h-1.5 rounded-sm" style={{ background: c.bg }} aria-hidden />
         <div className="flex items-baseline gap-2">
           <h3 className="text-base font-semibold">{name}</h3>
           <span className="text-xs text-muted">{home ? copy.homeWord : copy.awayWord}</span>

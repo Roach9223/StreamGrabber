@@ -1,4 +1,5 @@
 import type { Game, LiveGame } from '@/api/types'
+import { Roll } from '@/components/motion'
 import { copy } from '@/copy'
 import { cn } from '@/lib/utils'
 import { fmtClock, fmtDay } from '@/lib/format'
@@ -41,7 +42,7 @@ function TeamBlock({ code, score }: { code: string; score?: number }) {
       >
         {code}
       </span>
-      <span className="num w-6 text-right text-base font-semibold leading-none">{score ?? ''}</span>
+      <span className="num w-6 text-right text-base font-semibold leading-none">{score == null ? '' : <Roll value={score} />}</span>
     </span>
   )
 }

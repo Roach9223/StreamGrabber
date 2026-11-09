@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { BookKey, Position } from '@/api/types'
+import type { Dir } from '@/components/motion'
 
 export type View = 'game' | 'week' | 'record'
 export type Tab = 'picks' | 'props' | 'game' | 'parlays'
@@ -11,6 +12,7 @@ export interface State {
   tab: Tab
   pos: 'all' | Position
   market: 'all' | string
+  dir: Dir
   set: (partial: Partial<Omit<State, 'set'>>) => void
 }
 
@@ -34,6 +36,7 @@ export const useStore = create<State>((set) => ({
   tab: TABS.includes(savedTab as Tab) ? (savedTab as Tab) : 'picks',
   pos: 'all',
   market: 'all',
+  dir: 'right',
   set: (partial) => {
     if (partial.book !== undefined) write('book', partial.book)
     if (partial.gameId !== undefined) write('betting.gameId', partial.gameId)

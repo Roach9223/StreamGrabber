@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import App from './App'
 import { api } from './api/client'
 import { copy } from './copy'
+import { useStore } from './store'
 import { BOARD, LIVE, RECORD } from './test/fixtures'
 
 vi.mock('./api/client', () => ({ api: vi.fn() }))
@@ -116,4 +117,15 @@ test('the Week bug opens the week view and the record strip opens the record', a
   await userEvent.click(screen.getByRole('button', { name: copy.record }))
   expect(await screen.findByRole('heading', { name: copy.record })).toBeInTheDocument()
   expect(screen.getByRole('region', { name: copy.kinds.prop })).toBeInTheDocument()
+})
+
+test('moving the selection records the direction for the pane slide', async () => {
+  serve()
+  render(<App client={client()} />)
+  await screen.findByRole('tab', { name: /Bills at Vikings/ })
+  const tabs = screen.getAllByRole('tab')
+  await userEvent.click(tabs[12])
+  expect(useStore.getState().dir).toBe('right')
+  await userEvent.click(tabs[3])
+  expect(useStore.getState().dir).toBe('left')
 })

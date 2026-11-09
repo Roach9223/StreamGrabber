@@ -1,4 +1,5 @@
 import type { BookKey, Line, Side } from '@/api/types'
+import { Roll, useFlash } from '@/components/motion'
 import { copy } from '@/copy'
 import { fmtChance, fmtLine, fmtPrice } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -12,9 +13,10 @@ export function LineCell({ line, book }: { line: Line; book: BookKey }) {
     { ...(line.side === 'under' ? line : line.other), side: 'under' as Side },
   ].filter((s) => s.price != null || s.win > 0) // an anytime TD has one side priced
   const lv = line.live
+  const flash = useFlash(lv?.state)
   const pct = lv && lv.have != null ? Math.min(1, lv.have / Math.max(line.line, 0.5)) : null
   return (
-    <div role="group" aria-label={`${line.player} ${statWord(line.stat).toLowerCase()} ${line.line}`} className="flex min-w-[148px] flex-col gap-1 rounded-sm bg-raised px-2.5 py-2">
+    <div role="group" data-flash={flash ?? undefined} aria-label={`${line.player} ${statWord(line.stat).toLowerCase()} ${line.line}`} className="flex min-w-[148px] flex-col gap-1 rounded-sm bg-raised px-2.5 py-2">
       <div className="flex items-baseline justify-between gap-2 text-xs text-muted">
         <span>{statShort(line.stat)}</span>
         {line.pred != null && <span className="num">{copy.weSay} {fmtLine(line.pred, 1)}</span>}
@@ -39,7 +41,7 @@ export function LineCell({ line, book }: { line: Line; book: BookKey }) {
       {lv && lv.have != null && (
         <div className="mt-1 flex flex-col gap-1">
           <div className="num flex items-baseline justify-between text-xs">
-            <span><span className="text-sm font-semibold text-ink">{lv.have}</span> <span className="text-muted">{copy.soFar}</span></span>
+            <span><Roll value={lv.have} className="text-sm font-semibold text-ink" /> <span className="text-muted">{copy.soFar}</span></span>
             {lv.pace != null && <span className="text-muted">{copy.pace} {fmtLine(lv.pace, 1)}</span>}
           </div>
           <div role="meter" aria-valuemin={0} aria-valuemax={line.line} aria-valuenow={lv.have} aria-label={`${lv.have} of ${line.line}`} className="h-1 w-full overflow-hidden rounded-sm bg-line-strong">

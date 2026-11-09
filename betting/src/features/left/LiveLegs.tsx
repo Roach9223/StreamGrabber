@@ -1,4 +1,5 @@
 import type { BookKey, Leg, LegState, LiveGame } from '@/api/types'
+import { Roll, useFlash } from '@/components/motion'
 import { copy } from '@/copy'
 import { fmtLine } from '@/lib/format'
 import { picks } from '@/lib/games'
@@ -15,10 +16,11 @@ export const stateTone = (s: LegState | undefined) =>
 // The count and where it stands, in the words the engine grades with.
 export function LegNow({ leg }: { leg: Leg }) {
   const lv = leg.live
+  const flash = useFlash(lv?.state)
   if (!lv) return null
   return (
-    <span className="num mt-1 flex items-baseline gap-2 text-sm">
-      <span className="text-base font-semibold">{lv.have ?? 0}</span>
+    <span data-flash={flash ?? undefined} className="num mt-1 flex items-baseline gap-2 rounded-sm text-sm">
+      <Roll value={lv.have ?? 0} className="text-base font-semibold" />
       <span className="text-muted">{copy.soFar}</span>
       <span className={cn('font-semibold', stateTone(lv.state))}>{stateWord(lv.state)}</span>
       {lv.pace != null && lv.state !== 'won' && lv.state !== 'lost' && (

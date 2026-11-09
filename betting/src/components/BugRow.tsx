@@ -25,9 +25,11 @@ export function BugRow({ games, live, book, selectedId }: Props) {
   const ids = ['week', ...games.map((g) => g.game_id)]
   const current = weekSelected ? 0 : Math.max(0, ids.indexOf(selectedId ?? ''))
   const pick = (i: number) => {
-    const id = ids[Math.min(ids.length - 1, Math.max(0, i))]
-    if (id === 'week') set({ view: 'week' })
-    else set({ view: 'game', gameId: id })
+    const at = Math.min(ids.length - 1, Math.max(0, i))
+    const id = ids[at]
+    const dir = at < current ? 'left' : 'right'
+    if (id === 'week') set({ view: 'week', dir })
+    else set({ view: 'game', gameId: id, dir })
     focusNext.current = id
   }
   // Focus follows the selection once the new bug has drawn.

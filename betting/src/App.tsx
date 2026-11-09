@@ -7,6 +7,7 @@ import { BugRow } from '@/components/BugRow'
 import { Empty } from '@/components/Empty'
 import { Header } from '@/components/Header'
 import { Pane } from '@/components/Pane'
+import { Slide } from '@/components/motion'
 import { copy } from '@/copy'
 import { allGames, defaultGame, liveFor } from '@/lib/games'
 import { GamePage } from '@/features/game/GamePage'
@@ -22,7 +23,7 @@ function Shell() {
   const live = useLive(up)
   const record = useRecord(up)
   const refresh = useRefresh()
-  const { book, gameId, view, set } = useStore()
+  const { book, gameId, view, dir, set } = useStore()
 
   const games = useMemo(() => allGames(board.data, live.data), [board.data, live.data])
   const stale = (board.isError && !!board.data) || (live.isError && !!live.data)
@@ -66,13 +67,15 @@ function Shell() {
                 {selected && <LeftColumn game={selected} live={lv} book={book} record={record.data} />}
               </Pane>
               <Pane label="Game" className="@min-[1100px]:h-full @min-[1100px]:overflow-y-auto">
-                {view === 'week' ? (
-                  <WeekView board={board.data} live={live.data} book={book} />
-                ) : view === 'record' ? (
-                  <RecordView record={record.data} book={book} />
-                ) : selected ? (
-                  <GamePage game={selected} live={lv} book={book} board={board.data} />
-                ) : null}
+                <Slide id={view === 'game' ? `game:${selectedId}` : view} dir={dir}>
+                  {view === 'week' ? (
+                    <WeekView board={board.data} live={live.data} book={book} />
+                  ) : view === 'record' ? (
+                    <RecordView record={record.data} book={book} />
+                  ) : selected ? (
+                    <GamePage game={selected} live={lv} book={book} board={board.data} />
+                  ) : null}
+                </Slide>
               </Pane>
             </div>
           </main>
