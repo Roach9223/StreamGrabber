@@ -13,7 +13,7 @@ export class Pane extends Component<Props, State> {
   render() {
     const { children, className, label } = this.props
     return (
-      <section aria-label={label} className={cn('min-h-0 min-w-0', className)}>
+      <section aria-label={label} className={cn('@min-[1100px]:min-h-0 min-w-0', className)}>
         {this.state.error ? (
           <div className="flex flex-col items-start gap-3 p-6">
             <p className="text-sm">{copy.paneFailed}</p>

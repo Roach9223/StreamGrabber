@@ -16,8 +16,8 @@ export function LeftColumn({ game, live, book, record }: Props) {
   const held = useHeld(live)
   const state = gameState(game, live)
   return (
-    <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="flex flex-col @min-[1100px]:h-full">
+      <div className="@min-[1100px]:min-h-0 @min-[1100px]:flex-1 @min-[1100px]:overflow-y-auto">
         {state === 'pre' || !held ? (
           <PickLines game={game} book={book} />
         ) : (
