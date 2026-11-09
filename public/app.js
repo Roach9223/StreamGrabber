@@ -1007,43 +1007,184 @@
     return l;
   };
 
-  // Every line the book priced for a game: one row per player, a cell per stat with the number, both sides'
-  // chance (the engine's side lit, green when it clears break-even) and what the man has once the game is on.
-  const LINE_COLS = [['receptions', 'Rec'], ['rec_yds', 'Rec yds'], ['rush_yds', 'Rush yds'], ['rush_attempts', 'Carries'], ['pass_yds', 'Pass yds'], ['pass_tds', 'Pass TD'], ['anytime_td', 'TD']];
-  const POSITION_WORDS = { QB: 'Quarterbacks', RB: 'Running backs', WR: 'Receivers', TE: 'Tight ends' };
+  // The game page's board: every line the book priced, one slot per player, the two offenses side by side.
+  const STAT_WORD = { pass_yds: 'Passing yards', pass_tds: 'Passing TDs', rush_yds: 'Rushing yards', rush_attempts: 'Carries', receptions: 'Receptions', rec_yds: 'Receiving yards', anytime_td: 'Anytime TD' };
+  const STAT_SHORT = { pass_yds: 'pass yds', pass_tds: 'pass TD', rush_yds: 'rush yds', rush_attempts: 'carries', receptions: 'rec', rec_yds: 'rec yds', anytime_td: 'anytime TD' };
+  const STAT_ORDER = Object.keys(STAT_WORD);
+  const BIG_LINE = { QB: 'pass_yds', RB: 'rush_yds', WR: 'rec_yds', TE: 'rec_yds' }; // ranks a position until the snap share is known
+  const STARTERS = { QB: 1, RB: 2, WR: 3, TE: 1 };
+  const POSITIONS = ['QB', 'RB', 'WR', 'TE'];
+  const POSITION_WORDS = { QB: 'quarterback', RB: 'running back', WR: 'receiver', TE: 'tight end' };
+  // Each team's accent, brightened for the dark theme and kept apart from the teams it meets most. ESPN's codes are aliased.
+  const TEAM_COLOR = { ARI: '#e0405f', ATL: '#ff6b6b', BAL: '#b39ddb', BUF: '#4f8dff', CAR: '#2fb7ee', CHI: '#f0862f', CIN: '#ff6a1f', CLE: '#d49b6a', DAL: '#7aa7ff', DEN: '#ffa040', DET: '#3fa9f5', GB: '#f5c400', HOU: '#e8485e', IND: '#5577ff', JAX: '#1f9e8f', KC: '#f03a3a', LV: '#b8bfc9', LAC: '#36b2ff', LA: '#ffcf57', MIA: '#2bd8c6', MIN: '#8a5cf5', NE: '#e8505b', NO: '#e6c98a', NYG: '#3b6cff', NYJ: '#4caf50', PHI: '#1ea489', PIT: '#f7c948', SF: '#d4af5a', SEA: '#7fd54a', TB: '#e03a30', TEN: '#6fcbff', WAS: '#f2b134' };
+  const TEAM_ALIAS = { LAR: 'LA', WSH: 'WAS', JAC: 'JAX' };
+  const teamCode = (c) => TEAM_ALIAS[c] || c;
+  const tinted = (node, code) => {
+    const c = TEAM_COLOR[teamCode(code)]; if (!c) return node;
+    node.style.setProperty('--tc', c); node.style.setProperty('--tc-soft', `rgba(${parseInt(c.slice(1, 3), 16)}, ${parseInt(c.slice(3, 5), 16)}, ${parseInt(c.slice(5, 7), 16)}, .16)`);
+    return node;
+  };
   const pct0 = (v) => `${Math.round(v * 100)}%`;
-  const lineCell = (g, title) => {
-    const c = el('div', 'ln-cell' + (good(g) ? ' edge' : g.ok ? '' : ' off')); c.dataset.stat = title;
-    const chip = (word, side, on) => { const s = el('span', 'ln-side' + (on ? ' on' : '')); s.append(el('span', '', word), el('em', '', side ? pct0(side.win) + (side.price != null ? ` ${american(side.price)}` : '') : '')); return s; };
-    const sides = el('div', 'ln-sides');
-    if (g.stat === 'anytime_td') sides.appendChild(chip('Yes', g, true));
-    else {
-      const words = g.price == null ? ['Higher', 'Lower'] : ['Over', 'Under'], o = g.other;
-      sides.append(chip(words[0], g.side === 'over' ? g : o, g.side === 'over'), chip(words[1], g.side === 'under' ? g : o, g.side === 'under'));
-    }
-    c.append(el('b', 'ln-num', g.stat === 'anytime_td' ? 'TD' : String(g.line)), sides);
-    c.title = [`Market ${pct(g.market)}`, `Model ${g.model == null ? 'none' : pct(g.model)}`, g.pred != null && g.stat !== 'anytime_td' ? `We project ${fmt(g.pred)}` : '',
-      `${g.books} sportsbook${g.books === 1 ? '' : 's'}`, ...(g.flags || [])].filter(Boolean).join(' · ');
-    const lv = liveOf(g); if (lv) c.appendChild(nowBlock({ ...g, live: lv }, true));
+  // One line in a slot: the stat and our number, the line, both sides with the engine's side lit (green on an edge), and the count once the game is on.
+  const lineCell = (g) => {
+    const c = el('div', 'cell' + (good(g) ? ' edge' : g.ok ? '' : ' off'));
+    const st = el('div', 'st'); st.appendChild(el('span', '', STAT_WORD[g.stat] || g.stat));
+    if (g.pred != null && g.stat !== 'anytime_td') st.appendChild(el('span', 'proj', `we say ${fmt(g.pred)}`));
+    const side = (mark, word, s, on) => { const x = el('div', 'cside' + (on ? ' on' : '')); x.append(el('span', 'ar', mark), el('span', '', word), el('span', 'pc', s ? pct0(s.win) : ''), el('span', 'pr', s && s.price != null ? american(s.price) : '')); return x; };
+    const sides = el('div', 'csides');
+    if (g.stat === 'anytime_td') sides.appendChild(side('●', 'Scores', g, true));
+    else { const words = g.price == null ? ['Higher', 'Lower'] : ['Over', 'Under'], o = g.other; sides.append(side('▲', words[0], g.side === 'over' ? g : o, g.side === 'over'), side('▼', words[1], g.side === 'under' ? g : o, g.side === 'under')); }
+    c.append(st, el('div', 'cl', g.stat === 'anytime_td' ? 'TD' : String(g.line)), sides);
+    c.title = [`Market ${pct(g.market)}`, `Model ${g.model == null ? 'none' : pct(g.model)}`, `${g.books} sportsbook${g.books === 1 ? '' : 's'}`,
+      good(g) ? `${g.price == null ? signed(g.edge, ' pts') : signed(g.edge)} over break-even` : g.ok ? 'Below break-even' : 'Left out', ...(g.flags || [])].filter(Boolean).join(' · ');
+    const lv = liveOf(g); if (lv) { const now = nowBlock({ ...g, live: lv }, true); now.firstChild.appendChild(stateBadge(lv)); c.appendChild(now); }
     return c;
   };
-  const linesNodes = (part, name) => {
-    const lines = (part && part.lines) || [];
-    if (!lines.length) return [];
-    const players = new Map();
-    for (const g of lines) { if (!players.has(g.player_id)) players.set(g.player_id, { who: g, cells: {} }); players.get(g.player_id).cells[g.stat] = g; }
-    const cols = LINE_COLS.filter(([s]) => lines.some((g) => g.stat === s));
-    const wrap = el('div', 'lines'); wrap.style.setProperty('--cols', String(cols.length));
-    let pos = null;
-    for (const { who, cells } of players.values()) {
-      if (who.position !== pos) { pos = who.position; wrap.appendChild(el('div', 'ln pos', POSITION_WORDS[pos] || pos || 'Others')); }
-      const r = el('div', 'ln'), w = el('div', 'ln-who');
-      w.append(el('b', '', who.player), el('small', '', [who.team, who.status].filter(Boolean).join(' · '))); r.appendChild(w);
-      for (const [s, t] of cols) r.appendChild(cells[s] ? lineCell(cells[s], t) : el('div', 'ln-cell empty'));
-      wrap.appendChild(r);
+  // The players a book priced, each with his lines in stat order and a role: QB1, RB2, WR3 by snap share, or by his biggest line until the share is known.
+  const playersOf = (lines) => {
+    const by = new Map();
+    for (const g of lines) { if (!by.has(g.player_id)) by.set(g.player_id, { id: g.player_id, name: g.player, pos: g.position, team: g.team, status: g.status, share: g.share, lines: [] }); by.get(g.player_id).lines.push(g); }
+    const men = [...by.values()];
+    const bigLine = (p) => { const x = p.lines.find((l) => l.stat === BIG_LINE[p.pos]) || p.lines.find((l) => l.stat !== 'anytime_td'); return x ? x.line : p.lines[0].win; };
+    const share = (p) => (p.share == null ? -1 : p.share);
+    for (const p of men) p.lines.sort((a, b) => STAT_ORDER.indexOf(a.stat) - STAT_ORDER.indexOf(b.stat));
+    for (const team of new Set(men.map((p) => p.team))) for (const pos of POSITIONS) {
+      men.filter((p) => p.team === team && p.pos === pos).sort((a, b) => share(b) - share(a) || bigLine(b) - bigLine(a)).forEach((p, i) => { p.role = `${pos}${i + 1}`; p.rank = i; p.starter = i < STARTERS[pos]; });
     }
-    return [sectionHead('Every line', `${players.size} players · ${lines.length} lines at ${name}`, false), wrap];
+    for (const p of men) if (!p.role) { p.role = p.pos || 'Other'; p.rank = 99; p.starter = false; }
+    return men;
   };
+  const roleOf = (men, g) => { const p = men.find((x) => x.id === g.player_id); return p ? p.role : g.kind === 'game' ? 'Game' : g.position || ''; };
+  const slotNode = (p, G, i, pickOf) => {
+    const s = tinted(el('article', 'slot' + (p.lines.some(pickOf) ? ' pick' : '') + (p.status === 'Out' ? ' off' : '')), p.team); s.style.setProperty('--i', Math.min(i, 10));
+    const h = el('div', 'slot-h'); h.append(el('span', 'role', p.role), el('b', '', p.name));
+    if (p.status) h.appendChild(el('span', 'badge warn', p.status));
+    const q = p.pos === 'QB' && G.brief ? (G.brief.quarterbacks || []).find((x) => x.team === p.team) : null;
+    if (q && q.name === p.name) h.appendChild(el('span', 'badge ok', q.new ? 'New starter' : 'Starts'));
+    h.appendChild(el('small', '', [p.share != null && `${Math.round(p.share * 100)}% of snaps`, `${p.lines.length} line${p.lines.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')));
+    const cells = el('div', 'cells'); for (const l of p.lines) cells.appendChild(lineCell(l));
+    s.append(h, cells);
+    return s;
+  };
+  const alsoNode = (men) => {
+    const a = el('div', 'also'); a.appendChild(el('span', 'eyebrow', 'Also priced'));
+    for (const p of men) { const x = el('span', 'also-p'); x.append(el('b', '', p.name), el('span', '', `${p.role} · ${p.lines.filter((l) => l.stat !== 'anytime_td').map((l) => `${l.line} ${STAT_SHORT[l.stat] || l.stat}`).join(', ') || 'TD only'}`)); a.appendChild(x); }
+    return a;
+  };
+  const readNode = (code, r) => {
+    const n = tinted(el('div', 'read'), code), [head, ...rest] = r.text.split('. '), s = el('span');
+    s.append(el('b', '', head + (rest.length ? '. ' : '')), document.createTextNode(rest.join('. ')));
+    n.append(el('span', 'rtag', r.slot), s);
+    return n;
+  };
+  // What a side of the ball is missing, from the out block: the regulars by name, or the load with no regular behind it.
+  const OFF_GROUPS = ['QB', 'RB', 'WR', 'TE', 'OL'], DEF_GROUPS = ['DL', 'LB', 'CB', 'S', 'DB'];
+  const loadWords = (t, side) => {
+    if (!t) return { text: `No snap counts for the ${side} yet`, ok: false };
+    const v = side === 'offense' ? t.load_off : t.load_def, men = t.regulars.filter((m) => (side === 'offense' ? OFF_GROUPS : DEF_GROUPS).includes(m.group || m.position));
+    if (men.length) return { text: `Out on ${side}: ${men.slice(0, 3).map((m) => `${m.name} (${m.group || m.position})`).join(', ')}${men.length > 3 ? ` and ${men.length - 3} more` : ''}`, ok: false };
+    if (v >= 0.1) return { text: `${v.toFixed(1)} starters' worth of snaps missing on ${side}, no regular out`, ok: false };
+    return { text: `No regular missing on ${side}`, ok: true };
+  };
+  const columnNode = (G, code, opp, isAway, men, poses, showAlso, pickOf) => {
+    const col = el('div', 'tcol'), team = isAway ? G.away : G.home, other = isAway ? G.home : G.away;
+    const h = tinted(el('div', 'team-h'), code), q = G.brief ? (G.brief.quarterbacks || []).find((x) => x.team === code) : null, load = loadWords(G.out && G.out[code], 'offense');
+    h.append(el('b', '', `${nick(team)} offense`), el('span', '', [q && q.name && `${q.name} at quarterback`, isAway ? 'Away' : 'Home'].filter(Boolean).join(' · ')), el('span', load.ok ? 'ok' : '', load.text));
+    col.appendChild(h);
+    for (const r of ((G.brief && G.brief.reads) || []).filter((x) => x && typeof x === 'object' && x.team === code && (poses.includes(x.slot) || x.slot === 'Team'))) col.appendChild(readNode(code, r));
+    const mine = poses.flatMap((pos) => men.filter((p) => p.team === code && p.pos === pos).sort((a, b) => a.rank - b.rank)), shown = showAlso ? mine.filter((p) => p.starter) : mine;
+    shown.forEach((p, i) => col.appendChild(slotNode(p, G, i, pickOf)));
+    if (!shown.length) col.appendChild(el('p', 'quiet-line', `No ${poses.map((p) => POSITION_WORDS[p]).join(', ')} lines for the ${nick(team)} at ${bookOf().name}.`));
+    if (showAlso) { const rest = men.filter((p) => p.team === code && !p.starter); if (rest.length) col.appendChild(alsoNode(rest)); }
+    const d = el('div', 'defbox'); d.append(el('b', '', `They face the ${nick(other)} defense. `), document.createTextNode(`${loadWords(G.out && G.out[opp], 'defense').text}.`));
+    col.appendChild(d);
+    return col;
+  };
+  const boardNode = (G, men, poses, showAlso, pickOf, away, home) => {
+    const w = el('div', 'tcols'); w.append(columnNode(G, away, home, true, men, poses, showAlso, pickOf), columnNode(G, home, away, false, men, poses, showAlso, pickOf));
+    return w;
+  };
+  // A game market the engine marked as a pick at this book, as a leg the pick list can show.
+  const marketLeg = (m, G, away, home) => {
+    const s = m.sides.find((x) => x.offers.some((o) => o.pick && o.book === book)), o = s.offers.find((x) => x.pick && x.book === book);
+    const own = m.market === 'spread' && s.side === 'away' && m.line != null ? -m.line : m.line, other = o.line != null && o.line !== own;
+    return { kind: 'game', stat: m.market, player: m.name, label: s.label + (other ? ` (${m.market === 'spread' && o.line > 0 ? '+' : ''}${o.line} here)` : ''), line: other ? o.line : own, price: o.price, win: s.fair_p, market: s.fair_p, edge: o.edge, ok: true, books: m.books, team: s.side === 'home' ? home : away, side: s.side, live: o.live || null, game_id: G.game_id };
+  };
+  // A pick on the game page: who, the side, the chance and the edge, then where it stands once the game is on.
+  const pickRow = (g, i, role) => {
+    const r = tinted(el('div', 'pkr' + (good(g) ? '' : ' off')), g.team); r.style.setProperty('--i', Math.min(i, 10));
+    r.append(el('span', 'role', role), el('div', 'who', g.kind === 'game' ? g.player : `${g.player} · ${g.team}`), el('div', 'win' + (good(g) ? ' go' : ''), pct(g.win)), el('div', 'edge', good(g) ? (g.price == null ? signed(g.edge, ' pts') : signed(g.edge)) : ''));
+    r.lastChild.title = 'What a bet here returns on average, measured against the chance it wins';
+    const what = el('div', 'what'); if (!(g.kind === 'game' && g.stat !== 'total')) what.appendChild(arrow(g));
+    what.appendChild(document.createTextNode(`${g.label}${g.price != null ? ` ${american(g.price)}` : ''}${g.pred != null && g.stat !== 'anytime_td' ? ` · we say ${fmt(g.pred)}` : ''}`));
+    r.appendChild(what);
+    if (g.reasons && g.reasons[0] && !/^We project/.test(g.reasons[0])) r.appendChild(el('p', 'pwhy', stop(g.reasons[0]))); // a projection already shows as "we say"
+    const lv = liveOf(g);
+    if (lv) { const c = el('div', 'cnt'); if (g.kind === 'game' && g.stat !== 'total') c.appendChild(nowLine(g, lv)); else { const now = nowBlock({ ...g, live: lv }, true); now.firstChild.appendChild(stateBadge(lv)); c.appendChild(now); } r.appendChild(c); }
+    return r;
+  };
+  // Our simulation of the game: the score, the win share, the five most likely finals.
+  const simNode = (G) => {
+    const s = G.lines.sim, br = G.brief, b = el('div', 'simbox');
+    b.appendChild(el('h4', '', `Our simulation: ${nick(G.home)} ${Math.round(s.home_points)}, ${nick(G.away)} ${Math.round(s.away_points)}`));
+    b.appendChild(el('p', '', `${nick(G.home)} win ${pct0(s.home_win)} of ${s.games.toLocaleString()} simulated games.${br && br.line && br.total != null ? ` The market has ${br.line} and a total of ${br.total}.` : ''} Most likely finals, home score first:`));
+    const f = el('div', 'finals'), top = s.scores[0] ? s.scores[0][2] : 1;
+    for (const [h, a, p] of s.scores.slice(0, 5)) { const r = el('div', 'fin'), bar = el('div', 'bar'), fill = el('i'); fill.style.width = `${(p / top) * 100}%`; bar.appendChild(fill); r.append(el('span', '', `${h}-${a}`), bar, el('span', '', `${(p * 100).toFixed(1)}%`)); f.appendChild(r); }
+    b.appendChild(f);
+    return b;
+  };
+  // The companion in play. The plays are held 20 s before they show, the time the relay runs behind live, so the
+  // page does not tell the ending before the stream does. The counts on the lines are not held.
+  const COMPANION_DELAY = 20000;
+  let comp = { gid: '', snaps: [] };
+  const WORDS = { won: 'Won', lost: 'Lost', push: 'Push', ahead: 'Ahead', behind: 'Behind', open: 'Open' };
+  const companionNode = (lv, men, pickOf, markets, part) => {
+    const key = JSON.stringify([lv.situation, lv.drives, lv.live.home && lv.live.home.score, lv.live.away && lv.live.away.score]);
+    if (comp.gid !== lv.game_id) comp = { gid: lv.game_id, snaps: [] };
+    const last = comp.snaps[comp.snaps.length - 1];
+    if (!last || last.key !== key) { comp.snaps.push({ key, at: Date.now(), sit: lv.situation, drives: lv.drives || [] }); setTimeout(() => { if (betDlg.open) renderBet(); }, COMPANION_DELAY + 200); }
+    const cut = Date.now() - COMPANION_DELAY;
+    let s = comp.snaps[0]; for (const x of comp.snaps) if (x.at <= cut) s = x;
+    comp.snaps = comp.snaps.filter((x) => x === s || x.at > cut);
+    if (!s.sit) return null;
+    const [, , away, home] = String(lv.game_id).split('_'), same = (a, b) => teamCode(a) === teamCode(b), nickOf = (c) => nick(same(c, away) ? lv.away : same(c, home) ? lv.home : c);
+    const w = el('div', 'comp'), tch = (box, a, b, st, c) => { const r = el('div', 'tch'); r.append(el('b', '', a), el('span', 'w', b)); const x = el('span', `c ${st}`, c); x.appendChild(el('small', '', WORDS[st] || st)); r.appendChild(x); box.appendChild(r); };
+    const ball = tinted(el('div', 'cbox ball'), s.sit.team);
+    ball.append(el('h4', '', s.sit.result ? `${nickOf(s.sit.team)} drive over: ${s.sit.result.toLowerCase()}` : `${nickOf(s.sit.team)} ball`), el('div', 'down', s.sit.down || s.sit.drive || ''), el('div', 'last', s.sit.last || ''));
+    for (const d of s.drives.slice(0, 3)) ball.appendChild(el('div', 'drv', [nickOf(d.team), d.result, d.description].filter(Boolean).join(' · ')));
+    ball.appendChild(el('div', 'lag', s.at <= cut ? 'Plays held 20 s to match the stream. Counts are not held.' : 'First look is live; from here plays are held 20 s to match the stream.'));
+    w.appendChild(ball);
+    const touch = el('div', 'cbox'); touch.appendChild(el('h4', '', 'This drive touches'));
+    const rows = men.filter((p) => same(p.team, s.sit.team) && p.starter).flatMap((p) => p.lines.filter((l) => pickOf(l) || l.stat === 'anytime_td').slice(0, 1)).slice(0, 6);
+    for (const l of rows) { const x = liveOf(l) || { state: 'open' }; tch(touch, l.player, l.label.replace(/^\S+\s+\S+\s+/, ''), x.state, x.have == null ? '' : l.stat === 'anytime_td' ? (x.have >= 1 ? 'Scored' : 'No TD') : fmt(x.have)); }
+    if (!rows.length) touch.appendChild(el('p', 'quiet-line', 'No line of ours on this offense.'));
+    w.appendChild(touch);
+    const dec = el('div', 'cbox'); dec.appendChild(el('h4', '', 'The next score decides'));
+    const tot = markets.find((m) => m.market === 'total'), sp = markets.find((m) => m.market === 'spread');
+    const sideOf = (m, want) => m.sides.find((x) => x.offers.some((o) => o.pick && o.book === book)) || m.sides.find((x) => x.side === want) || m.sides[0];
+    if (tot) { const x = sideOf(tot, 'over'), pts = x.live && x.live.have != null ? x.live.have : lv.live.home.score + lv.live.away.score; tch(dec, x.label, `${pts} points · a touchdown makes ${pts + 7}, a field goal ${pts + 3}`, x.live ? x.live.state : 'open', String(pts)); }
+    if (sp && sp.line != null) { const x = sideOf(sp, 'home'), own = x.side === 'home' ? sp.line : -sp.line, lead = x.live && x.live.have != null ? x.live.have : 0, after = lead + own; tch(dec, x.label, `${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'tied'} · ${after > 0 ? 'covering' : after < 0 ? 'not covering' : 'on the number'}${after ? ` by ${Math.abs(after)}` : ''}`, x.live ? x.live.state : 'open', lead > 0 ? `+${lead}` : String(lead)); }
+    for (const l of (part ? part.legs : []).filter((l) => good(l) && l.stat === 'anytime_td').slice(0, 3)) { const x = liveOf(l) || { state: 'open' }; tch(dec, l.player, 'Anytime touchdown', x.state, x.have == null ? '' : x.have >= 1 ? 'Scored' : 'No TD'); }
+    if (dec.childElementCount === 1) dec.appendChild(el('p', 'quiet-line', 'No game line or touchdown pick at this book.'));
+    w.appendChild(dec);
+    return w;
+  };
+  // The page remembers which tab, position and market were open, across games and across the 20 s rebuilds.
+  let betTab = 'props', betPos = 'all', betMkt = 'all';
+  try { betTab = localStorage.getItem('bet.tab') || betTab; betPos = localStorage.getItem('bet.pos') || betPos; betMkt = localStorage.getItem('bet.mkt') || betMkt; } catch {}
+  const remember = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const tabRow = (cls, label, items, current, pick) => {
+    const row = el('div', cls); row.setAttribute('role', 'group'); row.setAttribute('aria-label', label);
+    if (cls === 'sub') row.appendChild(el('span', 'eyebrow', 'Show'));
+    for (const [key, word, n] of items) {
+      const b = el('button', cls === 'sub' ? 'chip small' : 'chip', word); b.type = 'button'; b.setAttribute('aria-pressed', String(key === current));
+      if (n != null) b.appendChild(el('span', 'n', String(n)));
+      b.addEventListener('click', () => { pick(key); renderBet(true); });
+      row.appendChild(b);
+    }
+    return row;
+  };
+  const MARKET_WORDS = { spread: 'Spread', moneyline: 'Moneyline', total: 'Total' };
   // A pick inside a slip: who, where, the pick, the chance.
   const selRow = (g) => {
     const row = el('div', 'sel' + (good(g) ? '' : ' off'));
@@ -1105,6 +1246,7 @@
       const top = el('div', 'lside-top'); top.append(el('b', '', s.label), el('span', '', `${pct(s.fair_p)} · fair ${priced(s.fair)}`));
       top.lastChild.title = 'The chance and price with the books’ cut taken out';
       box.appendChild(top);
+      if (s.live && s.live.have != null) box.appendChild(nowLine({ kind: 'game', stat: m.market, label: s.label, line: m.line }, s.live));
       const most = Math.max(...s.offers.filter((o) => o.edge != null).map((o) => o.edge));
       for (const o of s.offers) {
         const same = o.edge != null;
@@ -1192,36 +1334,31 @@
     return seg;
   };
   // The single bets for these games at the chosen book, best first: a heading with the type chips, then the cards.
-  // For one game (the Bet window) Props lists every line shown, and a game line does not repeat the matchup.
-  const bestBets = (label, games, top, oneGame) => {
-    const { name } = bookOf(), isLine = kind !== 'all' && kind !== 'prop', every = oneGame && kind === 'prop';
+  const bestBets = (label, games, top) => {
+    const { name } = bookOf(), isLine = kind !== 'all' && kind !== 'prop';
     const legs = games.flatMap((g) => (g.books[book] ? g.books[book].legs : []));
-    const props = (every ? legs : legs.filter(good)).map((x) => ({ edge: x.edge, card: (i) => propCard(x, i) }));
+    const props = legs.filter(good).map((x) => ({ edge: x.edge, card: (i) => propCard(x, i) }));
     const lines = book === 'underdog' ? [] : games.flatMap((g) => (g.lines ? g.lines.markets : []).filter((m) => (isLine ? m.market === kind : isPick(m))).map((m) => {
       const mine = m.sides.flatMap((s) => s.offers.filter((o) => o.book === book && o.edge != null).map((o) => o.edge));
-      return { edge: mine.length ? Math.max(...mine) : -9, card: (i) => lineCard(m, i, oneGame ? null : g) }; // -9: no price here to compare, so it sorts last
+      return { edge: mine.length ? Math.max(...mine) : -9, card: (i) => lineCard(m, i, g) }; // -9: no price here to compare, so it sorts last
     }));
-    const list = isLine ? lines : kind === 'prop' ? props : [...props, ...lines];
-    if (!every) list.sort((a, b) => b.edge - a.edge);
+    const list = (isLine ? lines : kind === 'prop' ? props : [...props, ...lines]).sort((a, b) => b.edge - a.edge);
     const shown = list.slice(0, isLine ? list.length : top);
-    const count = !list.length ? undefined
-      : every ? `${legs.filter(good).length} with an edge of ${legs.length} shown`
-        : isLine ? (oneGame ? undefined : `${list.length} game${list.length === 1 ? '' : 's'}`)
-          : shown.length < list.length ? `${shown.length} of ${list.length} with an edge` : `${list.length} with an edge`;
+    const count = !list.length ? undefined : isLine ? `${list.length} game${list.length === 1 ? '' : 's'}` : shown.length < list.length ? `${shown.length} of ${list.length} with an edge` : `${list.length} with an edge`;
     const out = [headWith(label, count, kindSeg())];
     if (shown.length) {
       const grid = el('div', 'props'); shown.forEach((x, i) => grid.appendChild(x.card(i)));
       out.push(grid);
-      if (isLine) out.push(el('p', 'quiet-line', 'Fair price is the middle of the sportsbooks with their cut taken out. The percent beside a book is what a bet there returns on average. A line is a pick when that is 2% or more.'));
+      if (isLine) out.push(el('p', 'quiet-line', FAIR_NOTE));
     } else {
-      const here = oneGame ? 'this game' : 'these games';
       out.push(el('p', 'quiet-line', isLine
-        ? (book === 'underdog' ? 'Underdog is a pick’em site with no game lines. Choose DraftKings or FanDuel.' : `No game lines have been pulled for ${here} yet.`)
-        : oneGame && !legs.length ? `${name} had no player lines up for this game at the last pull.`
-          : `No ${name} bet${oneGame ? ' in this game' : ''} clears its break-even right now.${oneGame ? ' Props and game lines are under the other tabs.' : ''}`));
+        ? (book === 'underdog' ? NO_UNDERDOG_LINES : 'No game lines have been pulled for these games yet.')
+        : `No ${name} bet clears its break-even right now.`));
     }
     return out;
   };
+  const FAIR_NOTE = 'Fair price is the middle of the sportsbooks with their cut taken out. The percent beside a book is what a bet there returns on average. A line is a pick when that is 2% or more.';
+  const NO_UNDERDOG_LINES = 'Underdog is a pick’em site with no game lines. Choose DraftKings or FanDuel.';
   // The record: every pick from a finished game that showed an edge at kickoff, for the chosen book.
   const STAT_NAMES = { pass_yds: 'Passing yards', pass_tds: 'Passing touchdowns', rush_yds: 'Rushing yards', rush_attempts: 'Carries', rec_yds: 'Receiving yards', receptions: 'Receptions', anytime_td: 'Anytime touchdown', moneyline: 'Moneyline', spread: 'Spread', total: 'Total' };
   const ENOUGH = 200; // picks before a win rate says much
@@ -1362,7 +1499,7 @@
         return [c, `${t.load_off.toFixed(1)} starters' worth out on offense, ${t.load_def.toFixed(1)} on defense${men.length ? `: ${men.join(', ')}${more > 0 ? ` and ${more} more` : ''}` : ''}.`];
       }));
     }
-    row('Furthest from normal', br.reads || []);
+    row('Furthest from normal', (br.reads || []).map((r) => (typeof r === 'string' ? r : r.text)));
     const ours = ((g.books[book] || {}).legs || []).filter((x) => x.model != null && x.reasons && x.reasons[0]).slice(0, 3);
     row('Our numbers', ours.length ? ours.map((x) => [x.player, `${x.reasons[0].replace(/^We project/, 'we project')}. ${x.label}: ${pct(x.win)}.`]) : ['No number of ours on this game.']);
     row('What would change it', ['A quarterback other than the one the books price.', ours[0] && `${ours[0].player}'s line moving past our number.`, g.final_call_at && `A regular ruled out at the final call (${kickLabel(g.final_call_at)}).`].filter(Boolean));
@@ -1417,7 +1554,7 @@
   };
   // The single picks for these games at the chosen book, best first, as rows. A game line keeps its own card.
   const rankedPicks = (label, games) => {
-    if (kind !== 'all' && kind !== 'prop') return bestBets(label, games, TOP, false);
+    if (kind !== 'all' && kind !== 'prop') return bestBets(label, games, TOP);
     const { name } = bookOf();
     const legs = games.flatMap((g) => (g.books[book] ? g.books[book].legs : [])).filter(good).sort((a, b) => b.edge - a.edge);
     const shown = legs.slice(0, TOP);
@@ -1545,63 +1682,77 @@
     return [sectionHead('Who is out', 'regulars by snap share', false), grid, note];
   };
   const betDlg = $('bet');
-  const renderBet = () => {
+  // The game page. One game, the chosen book: the strip (or the score and the companion in play), then the tabs.
+  const renderBet = (tabbed) => {
     if (!betOpen) return;
-    const g = betOpen.find(), lv = g ? null : betOpen.live();
+    const g = betOpen.find(), lv = g ? null : betOpen.live(), G = g || lv;
     const body = $('bet-body'), strip = $('bet-strip');
-    const still = !!lv && body.dataset.game === lv.game_id + book; // the same game again: update in place, no entrance
+    const key = G ? G.game_id + book : '';
+    const still = !!key && body.dataset.game === key; // the same game again: update in place, no entrance
     const top = still ? betDlg.scrollTop : 0;
-    body.innerHTML = ''; strip.innerHTML = ''; body.dataset.game = lv ? lv.game_id + book : '';
+    body.innerHTML = ''; strip.innerHTML = ''; body.dataset.game = key;
     body.classList.toggle('still', still);
-    $('bet-title').textContent = g || lv ? `${(g || lv).away} at ${(g || lv).home}` : betOpen.title;
+    $('bet-title').textContent = G ? `${G.away} at ${G.home}` : betOpen.title;
     $('bet-when').textContent = g ? kickLabel(g.kickoff) : lv ? `Kicked off ${kickLabel(lv.kickoff)}` : 'Betting';
+    if (!G) {
+      const e = el('div', 'empty');
+      e.append(el('h2', '', 'No pre-game lines for this game'), el('p', '', 'Lines are pulled before kickoff, for the games in the next kickoff window. Open Betting and press Refresh lines once this game is next up.'));
+      const open = el('button', 'btn small', 'Open Betting'); open.type = 'button'; open.addEventListener('click', () => { betDlg.close(); go('betting'); });
+      e.appendChild(open); body.appendChild(e); return;
+    }
+    const part = G.books[book], { B, name } = bookOf(), ph = lv ? phaseOf(lv) : 'pre';
+    const legs = part ? part.legs : [], lines = part ? part.lines || [] : [], men = playersOf(lines);
+    const picks = legs.filter(good), pickKeys = new Set(picks.map(pickKey)), pickOf = (x) => pickKeys.has(pickKey(x));
+    const [, , awayCode, homeCode] = String(G.game_id).split('_');
+    const markets = book !== 'underdog' && G.lines ? G.lines.markets : [], marketPicks = markets.filter(isPick).map((m) => marketLeg(m, G, awayCode, homeCode));
     if (lv) {
-      const part = lv.books[book], { name } = bookOf();
       const madeAt = new Date(lv.made).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
       const age = Math.max(0, Math.round((Date.parse(lv.made) - Date.parse(lv.lines_pulled)) / 60000));
-      const ph = phaseOf(lv), picks = part ? part.legs.filter(good) : [];
       const bar = el('div', 'gamebar'); bar.append(scoreBox(lv), standBox(picks, ph, still)); strip.appendChild(bar);
+      if (ph !== 'wait') { const c = companionNode(lv, men, pickOf, markets, part); if (c) strip.appendChild(c); }
       if (lv.error) strip.appendChild(callLine('badge warn', 'No box score', 'ESPN did not answer for this game. The picks are shown as they were made.'));
       strip.appendChild(callLine(lv.final_call ? 'badge ok' : 'badge warn', lv.final_call ? 'Final call' : 'Early look',
         lv.final_call ? `These picks were made at ${madeAt} on lines ${age} min old, inside the last hour before kickoff.`
           : `These picks were made at ${madeAt} on lines ${age} min old. That is earlier or staler than the window the 2025 test was run on, so read them as an early look.`));
       if (book !== 'underdog') strip.appendChild(callLine('badge warn', 'Not proven', `${name} picks are for paper only. On 2025 closing prices this method showed no profit there.`));
       const meta = el('div', 'meta'); meta.append(el('span', '', 'Box score from ESPN'), el('span', '', 'Checked every 20 seconds while this is open')); strip.appendChild(meta);
-      if (!part || !part.legs.length) {
-        const e = el('div', 'empty');
-        e.append(el('h2', '', `Nothing from ${name}`), el('p', '', `${name} had no player lines up for this game at the last pull before kickoff.`));
-        body.appendChild(e); return;
+    } else {
+      const sc = g.scratches, outs = sc && sc.out ? sc.out.length : 0, sim = g.lines && g.lines.sim;
+      stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today'),
+        sim && `We simulate ${nick(g.away)} ${Math.round(sim.away_points)}, ${nick(g.home)} ${Math.round(sim.home_points)}`], name, !B || B.proven);
+    }
+    const tiers = part && part.tiers, nTiers = tiers && !tiers.why ? TIERS.filter(([k]) => tiers[k]).length : 0;
+    const tabs = tabRow('tabs', 'Part of the game page', [['picks', 'Picks', picks.length + marketPicks.length], ['props', 'Props', lines.length], ['game', 'Game', markets.length], ['parlays', 'Parlays', nTiers]], betTab, (k) => { betTab = k; remember('bet.tab', k); });
+    body.appendChild(tabs);
+    const noLines = `${name} had no player lines up for this game at the last pull${lv ? ' before kickoff' : ''}.`;
+    if (betTab === 'props') {
+      body.appendChild(tabRow('sub', 'Position', [['all', 'All'], ...POSITIONS.map((p) => [p, p, men.filter((x) => x.pos === p).length])], betPos, (k) => { betPos = k; remember('bet.pos', k); }));
+      if (!lines.length) body.appendChild(el('p', 'quiet-line', noLines));
+      else body.appendChild(boardNode(G, men, betPos === 'all' ? POSITIONS : [betPos], betPos === 'all', pickOf, awayCode, homeCode));
+    } else if (betTab === 'game') {
+      body.appendChild(tabRow('sub', 'Market', [['all', 'All'], ...markets.map((m) => [m.market, MARKET_WORDS[m.market] || m.name])], betMkt, (k) => { betMkt = k; remember('bet.mkt', k); }));
+      const shown = markets.filter((m) => betMkt === 'all' || m.market === betMkt);
+      if (book === 'underdog') body.appendChild(el('p', 'quiet-line', NO_UNDERDOG_LINES));
+      else if (!markets.length) body.appendChild(el('p', 'quiet-line', 'No game lines have been pulled for this game yet.'));
+      else if (!shown.length) body.appendChild(el('p', 'quiet-line', `No ${MARKET_WORDS[betMkt] || betMkt} line on this game.`));
+      else { const grid = el('div', 'props'); shown.forEach((m, i) => grid.appendChild(lineCard(m, i, null))); body.append(grid, el('p', 'quiet-line', FAIR_NOTE)); }
+      if (G.lines && G.lines.sim) body.appendChild(simNode(G));
+      if (betMkt === 'all') { if (G.brief) body.appendChild(briefNode(G)); body.append(...outNodes(G)); }
+    } else if (betTab === 'parlays') {
+      if (!legs.length) body.appendChild(el('p', 'quiet-line', noLines));
+      else {
+        // With no score there is nothing to hold a stack's picks against, so they are shown as they were made.
+        const asMade = (t) => { if (!t || t.why) return t; const o = { ...t }; for (const [k] of TIERS) if (o[k]) o[k] = { ...o[k], live: null, legs: o[k].legs.map((x) => ({ ...x, live: null })) }; return o; };
+        body.append(headWith(lv ? 'Parlays made before kickoff' : 'Parlays in this game', undefined, stakeBox(), bankrollBox()), slips(ph === 'wait' ? asMade(tiers) : tiers));
+        paintStake();
       }
-      // The picks we would have bet come first. The lines that were priced and passed on follow, dimmed.
-      const list = (legs) => { const l = el('div', 'reslist'); legs.forEach((x, i) => l.appendChild(resRow(x, i, still, ph))); return l; };
-      const rest = part.legs.filter((x) => !good(x));
-      body.appendChild(sectionHead('Picks with an edge', picks.length ? `${picks.length} · made before kickoff` : 'None before kickoff', false));
-      if (picks.length) body.appendChild(list(picks));
-      if (rest.length) body.append(sectionHead('Priced, no edge', `${rest.length} · not bets`, false), list(rest));
-      body.append(...linesNodes(part, name));
-      // With no score there is nothing to hold a stack's picks against, so they are shown as they were made.
-      const asMade = (t) => { if (!t || t.why) return t; const o = { ...t }; for (const [k] of TIERS) if (o[k]) o[k] = { ...o[k], live: null, legs: o[k].legs.map((x) => ({ ...x, live: null })) }; return o; };
-      body.append(headWith('Stacks before kickoff', undefined, stakeBox(), bankrollBox()), slips(ph === 'wait' ? asMade(part.tiers) : part.tiers));
-      paintStake();
-      betDlg.scrollTop = top;
-      return;
+    } else {
+      const all = [...picks, ...marketPicks].sort((a, b) => b.edge - a.edge);
+      if (!all.length) body.appendChild(el('p', 'quiet-line', !lines.length ? noLines : lv ? `No ${name} pick cleared its break-even before kickoff. Every priced line is under Props.` : `No ${name} bet in this game clears its break-even right now. Every priced line is under Props; the spread, moneyline and total are under Game.`));
+      else { const list = el('div', 'plist'); all.forEach((x, i) => list.appendChild(pickRow(x, i, roleOf(men, x)))); body.appendChild(list); }
     }
-    if (!g) {
-      const e = el('div', 'empty');
-      e.append(el('h2', '', 'No pre-game lines for this game'), el('p', '', 'Lines are pulled before kickoff, for the games in the next kickoff window. Open Betting and press Refresh lines once this game is next up.'));
-      const open = el('button', 'btn small', 'Open Betting'); open.type = 'button'; open.addEventListener('click', () => { betDlg.close(); go('betting'); });
-      e.appendChild(open); body.appendChild(e); return;
-    }
-    const part = g.books[book], { B, name } = bookOf();
-    const sc = g.scratches, outs = sc && sc.out ? sc.out.length : 0, sim = g.lines && g.lines.sim;
-    const score = sim && `Simulated score: ${nick(g.away)} ${Math.round(sim.away_points)}, ${nick(g.home)} ${Math.round(sim.home_points)}`;
-    stripInto(strip, g, [`Lines ${ageText(minsOld(g.lines_pulled))}`, sc && (sc.error ? 'Scratches not checked' : outs ? `${outs} ruled out today: ${sc.out.join(', ')}` : 'No one ruled out today'), score], name, !B || B.proven);
-    if (g.brief) body.appendChild(briefNode(g));
-    body.append(...bestBets('Best bets for this game', [g], Infinity, true));
-    body.append(...linesNodes(part, name));
-    body.append(...outNodes(g));
-    if (part && part.legs.length) body.append(headWith('Best parlays in this game', undefined, stakeBox(), bankrollBox()), slips(part.tiers));
-    paintStake();
+    // A tab click keeps the scroll unless the tabs have gone off the top, then it comes back to them.
+    betDlg.scrollTop = tabbed ? Math.min(top, Math.max(0, tabs.offsetTop - 90)) : top;
   };
   const openBet = (find, live, title) => { betOpen = { find, live, title }; $('bet-body').dataset.game = ''; renderBet(); if (!betDlg.open) betDlg.showModal(); betDlg.scrollTop = 0; loadLive(); };
   betDlg.addEventListener('close', () => { betOpen = null; });

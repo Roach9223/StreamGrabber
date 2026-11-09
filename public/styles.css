@@ -17,13 +17,14 @@
   --line: #252a32;
   --line-2: #34404e;
   --text: #e9edf2;
-  --muted: #94a0b1;
+  --muted: #a3aebd;
   --faint: #808c9f;
   --go: #3df58c;
   --go-2: #2fd97a;
   --go-ink: #06110b;
   --live: #ff4d4d;
   --warn: #ffc857;
+  --up: #7fb3ff;
   --sans: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
   --mono: 'DM Mono', 'Cascadia Mono', Consolas, monospace;
   --r-badge: 6px; --r-ctl: 8px; --r-card: 12px;
@@ -535,32 +536,97 @@ kbd { font: 400 11px/1 var(--mono); padding: 3px 6px; border-radius: var(--r-bad
 .now.lost .fill { background: var(--live); }
 .now-line { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 4px; font: 400 12px/1.3 var(--mono); color: var(--muted); }
 .tally { font: 400 12px/1.4 var(--mono); color: var(--muted); }
-/* Every line: one row per player, a cell per stat. The columns come from the box; under 900px each player is a card. */
-.lines { container-type: inline-size; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; }
-.ln { display: grid; grid-template-columns: minmax(130px, 1.1fr) repeat(var(--cols, 7), minmax(0, 1fr)); gap: 8px 10px; padding: 11px 14px; border-top: 1px solid var(--line); align-items: start; }
-.ln.pos { display: block; padding: 8px 14px 4px; font: 400 11px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); background: rgba(233, 237, 242, .03); }
-.ln-who { min-width: 0; }
-.ln-who b { display: block; font-weight: 700; overflow-wrap: anywhere; }
-.ln-who small { display: block; margin-top: 3px; font: 400 11px/1.4 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
-.ln-cell { display: grid; gap: 6px; min-width: 0; align-content: start; }
-.ln-num { font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
-.ln-cell.off .ln-num { color: var(--muted); }
-.ln-sides { display: grid; gap: 3px; }
-.ln-side { display: flex; justify-content: space-between; gap: 6px; padding: 3px 7px; border-radius: 4px; background: rgba(233, 237, 242, .05); font: 400 11px/1.3 var(--mono); color: var(--faint); white-space: nowrap; min-width: 0; }
-.ln-side em { font-style: normal; font-variant-numeric: tabular-nums; }
-.ln-side.on { color: var(--text); background: rgba(233, 237, 242, .12); }
-.ln-cell.edge .ln-side.on { color: var(--go); background: rgba(61, 245, 140, .16); }
-.ln-cell .now { gap: 4px; }
-.ln-cell .now-top b { font-size: 14px; }
-.ln-cell .now .meta { display: none; }
-.ln-cell .meter { height: 4px; }
-.ln-cell::before { content: attr(data-stat); font: 400 11px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
-@container (max-width: 900px) {
-  .ln { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-  .ln-who { grid-column: 1 / -1; }
-  .ln-cell.empty { display: none; }
-}
-#bet-body.still .prop, #bet-body.still .slip { animation: none; }
+/* The game page. Tabs with counts; Props is the board, two offenses side by side, one slot per player, a cell per line;
+   Picks a list; Game the markets and the simulation; in play a companion strip. Under 820px of window the columns stack. */
+#bet-body { container-type: inline-size; }
+.tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 18px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.chip .n { font: 400 12px/1 var(--mono); opacity: .75; margin-left: 7px; }
+.sub { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 12px 0 2px; }
+.sub .eyebrow { margin-right: 6px; }
+.tcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.tcol { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.team-h { position: relative; overflow: hidden; display: grid; gap: 4px; padding: 14px 16px 12px 18px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-card); }
+.team-h::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--tc, var(--muted)); }
+.team-h b { font-size: 17px; letter-spacing: -.01em; }
+.team-h span { color: var(--muted); font-size: 13px; }
+.team-h .ok { color: var(--go); }
+.read { display: flex; gap: 10px; align-items: baseline; padding: 8px 12px; border-radius: 8px; background: rgba(233, 237, 242, .04); border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.read .rtag { flex: none; font: 500 10px/1 var(--mono); letter-spacing: .06em; padding: 4px 6px; border-radius: 5px; background: var(--tc-soft, rgba(233, 237, 242, .08)); color: var(--tc, var(--muted)); }
+.read b { color: var(--text); font-weight: 700; }
+.slot { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px 14px 14px; display: grid; gap: 10px; min-width: 0; animation: tier-in 340ms var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.slot.pick { border-color: rgba(61, 245, 140, .4); box-shadow: inset 3px 0 0 var(--go); }
+.slot.off { opacity: .55; }
+.slot-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.role { font: 700 12px/1 var(--mono); letter-spacing: .04em; padding: 6px 8px; border-radius: 6px; background: var(--tc-soft, rgba(233, 237, 242, .08)); color: var(--tc, var(--muted)); white-space: nowrap; }
+.slot-h b { font-size: 16px; }
+.slot-h small { color: var(--faint); font: 400 12px/1.3 var(--mono); }
+.cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cell { display: grid; gap: 7px; padding: 10px 11px; background: rgba(233, 237, 242, .035); border: 1px solid var(--line); border-radius: 10px; align-content: start; min-width: 0; }
+.cell .st { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--muted); }
+.cell .st .proj { color: var(--faint); font: 400 11px/1.4 var(--mono); white-space: nowrap; }
+.cell .cl { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.cell.off .cl { color: var(--muted); }
+.csides { display: grid; gap: 4px; }
+.cside { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 5px 8px; border-radius: 7px; font-size: 12px; color: var(--faint); }
+.cside .ar { font-size: 11px; }
+.cside .pc { font: 500 13px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.cside .pr { font: 400 11px/1 var(--mono); color: var(--faint); min-width: 3.2ch; text-align: right; font-variant-numeric: tabular-nums; }
+.cside.on { background: rgba(233, 237, 242, .1); color: var(--text); }
+.cside.on .pc { color: var(--text); }
+.cell.edge .cside.on { background: rgba(61, 245, 140, .16); color: var(--go); }
+.cell.edge .cside.on .pc { color: var(--go); }
+.cell .now { gap: 5px; padding-top: 2px; }
+.cell .now-top b { font-size: 15px; }
+.cell .now .meta { display: none; }
+.cell .meter { height: 5px; }
+.also { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 2px 0; }
+.also-p { display: inline-flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 7px; background: rgba(233, 237, 242, .05); font-size: 13px; color: var(--muted); }
+.also-p b { color: var(--text); font-weight: 500; }
+.also-p span { font-size: 12px; }
+.defbox { padding: 10px 14px; border: 1px dashed var(--line-2); border-radius: var(--r-card); color: var(--muted); font-size: 13px; }
+.defbox b { color: var(--text); font-weight: 700; }
+/* Picks: a row a pick, the count under it in play. */
+.plist { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 4px 16px; margin-top: 14px; }
+.pkr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px 14px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); animation: tier-in 340ms var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.pkr:first-child { border-top: 0; }
+.pkr .who { font-weight: 700; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.pkr .what { grid-column: 2; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; min-width: 0; }
+.pkr .win { font: 500 16px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.pkr .win.go { color: var(--go); }
+.pkr .edge { font: 400 12px/1 var(--mono); color: var(--faint); min-width: 6ch; text-align: right; font-variant-numeric: tabular-nums; }
+.pkr .pwhy { grid-column: 2 / -1; margin: 0; color: var(--faint); font-size: 12px; line-height: 1.45; }
+.pkr .cnt { grid-column: 2 / -1; max-width: 360px; }
+.pkr.off .who, .pkr.off .win { color: var(--muted); }
+/* Game: where each side stands under its fair price in play, and the simulation under the markets. */
+.lside .now-line { margin-top: 2px; }
+.simbox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px 16px; margin-top: 12px; display: grid; gap: 10px; }
+.simbox h4 { margin: 0; font-size: 14px; }
+.simbox p { margin: 0; color: var(--muted); font-size: 13px; }
+.finals { display: grid; gap: 5px; }
+.fin { display: grid; grid-template-columns: 7ch minmax(0, 1fr) 5ch; gap: 10px; align-items: center; font: 500 13px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.fin .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.fin .bar i { display: block; height: 100%; background: var(--up); border-radius: 4px; }
+.fin span:last-child { color: var(--faint); text-align: right; font-weight: 400; }
+/* The companion in play: who has the ball, what this drive touches, what the next score decides. */
+.comp { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 1.6fr) minmax(0, 1.6fr); gap: 12px; }
+.cbox { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px 14px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.cbox.ball { padding-left: 18px; }
+.cbox.ball::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--tc, var(--muted)); }
+.cbox h4 { margin: 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+.cbox .down { font-size: 18px; font-weight: 700; }
+.cbox .last { color: var(--muted); font-size: 13px; }
+.cbox .drv { color: var(--faint); font: 400 12px/1.4 var(--mono); }
+.cbox .lag { color: var(--faint); font-size: 12px; }
+.cbox .quiet-line { font-size: 12px; color: var(--faint); }
+.tch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.tch:first-of-type { border-top: 0; }
+.tch b { grid-column: 1; grid-row: 1; font-size: 13px; }
+.tch .w { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 12px; }
+.tch .c { grid-column: 2; grid-row: 1 / span 2; font: 500 15px/1 var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+.tch .c small { display: block; margin-top: 3px; font: 400 11px/1.2 var(--mono); color: var(--faint); }
+.tch .c.ahead, .tch .c.won { color: var(--go); } .tch .c.behind { color: var(--warn); } .tch .c.lost { color: var(--live); }
+@container (max-width: 820px) { .tcols, .comp { grid-template-columns: minmax(0, 1fr); } }
+#bet-body.still .prop, #bet-body.still .slip, #bet-body.still .slot, #bet-body.still .pkr { animation: none; }
 
 dialog#bet { width: min(1040px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0 20px 20px; border: 1px solid var(--line-2); border-radius: var(--r-card); background: var(--bg); color: var(--text); overflow-y: auto; }
 dialog#bet::backdrop { background: rgba(5, 7, 9, .72); }
@@ -571,7 +637,7 @@ dialog#bet[open]::backdrop { animation: fade-in 240ms ease-out both; }
 .bet-head { position: sticky; top: 0; z-index: 1; background: var(--bg); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 0 12px; }
 .bet-head h2 { margin-top: 8px; }
 dialog#bet .mode { padding-top: 0; }
-@media (prefers-reduced-motion: reduce) { .slip, .prop, .out, .gm, .res, .bar span, .score-row b.pop, dialog#bet[open], dialog#bet[open]::backdrop { animation: none; } .gauge .fill, .meter .fill, .res .chev { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .slip, .prop, .out, .gm, .res, .slot, .pkr, .bar span, .score-row b.pop, dialog#bet[open], dialog#bet[open]::backdrop { animation: none; } .gauge .fill, .meter .fill, .res .chev { transition: none; } }
 
 /* Sizes follow the box, not the window. The page column is the window less the rail and the dock, so the page,
    each of its columns and each brief measure their own width, and the rows inside lay out from that. */
