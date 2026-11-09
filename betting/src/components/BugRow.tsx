@@ -48,13 +48,27 @@ export function BugRow({ games, live, book, selectedId }: Props) {
     else if (e.key === 'End') { e.preventDefault(); pick(ids.length - 1) }
   }
 
+  // A mouse wheel scrolls up and down; the row only goes sideways, so the wheel moves it sideways.
+  const areaRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const vp = areaRef.current?.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')
+    if (!vp) return
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+      e.preventDefault()
+      vp.scrollLeft += e.deltaY
+    }
+    vp.addEventListener('wheel', onWheel, { passive: false })
+    return () => vp.removeEventListener('wheel', onWheel)
+  }, [])
+
   // The selected bug is in view when the page opens and whenever the selection moves.
   useEffect(() => {
     rowRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [selectedId, games.length])
 
   return (
-    <ScrollArea className="h-[92px] shrink-0 border-b border-line">
+    <ScrollArea ref={areaRef} type="always" className="h-[92px] shrink-0 border-b border-line">
       <div ref={rowRef} role="tablist" aria-label={copy.games} onKeyDown={onKey} className="flex h-[92px] items-center gap-2 px-6">
         <button
           type="button"
@@ -65,7 +79,7 @@ export function BugRow({ games, live, book, selectedId }: Props) {
           data-game="week"
           onClick={() => pick(0)}
           className={cn(
-            'flex h-[72px] w-[108px] shrink-0 flex-col justify-center gap-1 rounded-md bg-panel px-3 text-left outline-none ring-ink transition-[box-shadow] duration-150',
+            'flex h-[72px] w-[196px] shrink-0 flex-col justify-center gap-1 rounded-md bg-panel px-3 text-left outline-none ring-ink transition-[box-shadow] duration-150',
             weekSelected ? 'ring-2' : 'hover:bg-raised focus-visible:ring-2',
           )}
         >

@@ -12,7 +12,7 @@ export const copy = {
 
   games: 'Games',
   weekBug: 'Week',
-  weekLine: 'All games',
+  weekLine: 'Best picks for the week',
   final: 'Final',
   halftime: 'Half',
   stale: 'Not updating',

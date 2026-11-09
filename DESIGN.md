@@ -184,7 +184,7 @@ Two radii. Small (4px) on pick lines, line cells, the stale badge, bars, focus o
 
 ### Bug
 - **Character:** a broadcast scorebug for one game; the primary action on the page is choosing one.
-- **Shape:** 196 by 72 px, Panel, 6px radius; the Week bug is 108 px wide with "Week" and "All games".
+- **Shape:** 196 by 72 px, Panel, 6px radius; the Week bug is the same 196 px with "Week" and "Best picks for the week". A mouse wheel over the row scrolls it sideways and its scrollbar always shows.
 - **Anatomy:** two 44 px team blocks stacked down the left edge in team color with the code in 12 px bold numerals; the score beside each in 14 px semibold numerals once the game has kicked off; a state line (kickoff clock or day and clock before the game, period and clock or "Half" in play, "Final" after) in 13 px semibold numerals; the count line below in 12 px Muted.
 - **States:** a live game shows the pulsing amber dot before its state line. Selected carries a 2 px Ink ring. Hover and focus-visible go Raised. Arrow keys, Home and End move the selection, not just focus.
 
