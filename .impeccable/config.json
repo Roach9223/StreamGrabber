@@ -3,7 +3,9 @@
     "ignoreRules": [
       "pulsing-dot"
     ],
-    "ignoreFiles": [],
+    "ignoreFiles": [
+      ".impeccable/mocks/**"
+    ],
     "ignoreValues": [
       {
         "rule": "overused-font",

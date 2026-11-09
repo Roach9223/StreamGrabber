@@ -117,3 +117,12 @@ test('a finished game heads its legs Final with the won-lost count, not In play'
   expect(screen.getByRole('heading', { name: `${copy.final} 7-3` })).toBeInTheDocument()
   expect(screen.getByRole('list', { name: copy.final })).toBeInTheDocument()
 })
+
+test('a game in play with no lines frozen draws its legs and skips the next-score box instead of crashing', () => {
+  // Games frozen before the lines feature carry lines: null; the Jaguars at Ravens final is one.
+  const bare = JSON.parse(JSON.stringify(ariSea)) as typeof ariSea
+  ;(bare as unknown as { lines: null }).lines = null
+  render(<LeftColumn game={bare} live={bare} book="draftkings" record={record} />)
+  expect(screen.getByRole('list', { name: copy.liveLegs })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: copy.nextScore })).toBeNull()
+})

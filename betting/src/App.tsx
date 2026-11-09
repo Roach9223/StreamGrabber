@@ -9,6 +9,7 @@ import { Header } from '@/components/Header'
 import { Pane } from '@/components/Pane'
 import { Slide } from '@/components/motion'
 import { copy } from '@/copy'
+import { useHeld } from '@/hooks/useHeld'
 import { allGames, defaultGame, liveFor } from '@/lib/games'
 import { listenShell } from '@/lib/shell'
 import { GamePage } from '@/features/game/GamePage'
@@ -22,18 +23,22 @@ function Shell() {
   const up = !!health.data?.up && health.data.ok
   const board = useBoard(up)
   const live = useLive(up)
-  const record = useRecord(up)
-  const refresh = useRefresh()
   const { book, gameId, view, dir, set } = useStore()
+  const record = useRecord(up, view)
+  const refresh = useRefresh()
 
-  const games = useMemo(() => allGames(board.data, live.data), [board.data, live.data])
+  // Everything live on the page runs about 20 s behind, in step with the stream the relay plays,
+  // so no score, count or state tells the ending first. One hold for the whole payload keeps the
+  // bugs, the left column and the game page on the same moment and gives a newly chosen game history.
+  const shown = useHeld(live.data)
+  const games = useMemo(() => allGames(board.data, shown), [board.data, shown])
   const stale = (board.isError && !!board.data) || (live.isError && !!live.data)
 
   // A remembered game stands while it is on the board; otherwise the first in play, else the next kickoff.
   // The default waits for the board to answer: the live poll alone lists only games that have kicked off,
   // and falling back on it would lose a remembered game before kickoff.
   const settled = board.isSuccess || board.isError
-  const selectedId = gameId && games.some((g) => g.game_id === gameId) ? gameId : settled ? defaultGame(games, live.data)?.game_id ?? null : null
+  const selectedId = gameId && games.some((g) => g.game_id === gameId) ? gameId : settled ? defaultGame(games, shown)?.game_id ?? null : null
   useEffect(() => {
     if (selectedId && selectedId !== gameId) set({ gameId: selectedId })
   }, [selectedId, gameId, set])
@@ -48,7 +53,7 @@ function Shell() {
 
   const week = health.data?.up ? health.data.week : board.data?.week
   const selected = games.find((g) => g.game_id === selectedId)
-  const lv = selected ? liveFor(live.data, selected.game_id) : undefined
+  const lv = selected ? liveFor(shown, selected.game_id) : undefined
 
   return (
     <div className="flex h-full flex-col">
@@ -62,21 +67,24 @@ function Shell() {
       />
       {health.isSuccess && !up ? (
         <Empty kind="engineDown" />
+      ) : up && board.isError && !board.data ? (
+        <Empty kind="boardFailed" hint={board.error.message} onRetry={() => board.refetch()} />
+      ) : up && board.isPending ? (
+        <Empty kind="loading" />
       ) : up && board.isSuccess && games.length === 0 ? (
         <Empty kind="noGames" />
       ) : (
         <>
-          <BugRow games={games} live={live.data} book={book} selectedId={selectedId} />
+          <BugRow games={games} live={shown} book={book} selectedId={selectedId} />
           <main className="@container min-h-0 flex-1">
             <div className="grid h-full grid-cols-1 content-start overflow-y-auto @min-[1100px]:grid-cols-[520px_minmax(0,1fr)] @min-[1100px]:content-stretch @min-[1100px]:overflow-hidden">
-              {/* Keyed by game so the 20 s hold starts fresh on a new game instead of carrying the old one over. */}
               <Pane label="Picks" className="border-b border-line @min-[1100px]:h-full @min-[1100px]:overflow-hidden @min-[1100px]:border-r @min-[1100px]:border-b-0">
-                {selected && <LeftColumn key={selected.game_id} game={selected} live={lv} book={book} record={record.data} />}
+                {selected && <LeftColumn game={selected} live={lv} book={book} record={record.data} />}
               </Pane>
               <Pane label="Game" className="@min-[1100px]:h-full @min-[1100px]:overflow-y-auto">
                 <Slide id={view === 'game' ? `game:${selectedId}` : view} dir={dir}>
                   {view === 'week' ? (
-                    <WeekView board={board.data} live={live.data} book={book} />
+                    <WeekView board={board.data} live={shown} book={book} />
                   ) : view === 'record' ? (
                     <RecordView record={record.data} book={book} />
                   ) : selected ? (

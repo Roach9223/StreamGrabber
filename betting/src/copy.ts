@@ -26,6 +26,8 @@ export const copy = {
 
   paneFailed: 'This part did not draw.',
   retry: 'Try again',
+  loading: 'Reading the board.',
+  boardFailed: 'The board did not load.',
 
   picks: 'Picks',
   noPicks: 'No picks at this book.',

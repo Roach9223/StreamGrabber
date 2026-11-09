@@ -126,7 +126,7 @@ export interface Game {
   final_call: boolean
   final_call_at: string | null
   books: Record<BookKey, GameBook>
-  lines: { pulled: string | null; markets: Market[]; sim: Sim | null }
+  lines: { pulled: string | null; markets: Market[]; sim: Sim | null } | null
   out: Record<string, TeamOut>
   brief: Brief | null
   scratches: { at: string; out: string[] } | null

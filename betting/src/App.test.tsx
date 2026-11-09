@@ -158,9 +158,50 @@ test('a remembered game before kickoff stands when the live poll answers before 
   const held = new Promise<void>((r) => { release = r })
   serve({ '/api/bets/board': () => held.then(() => BOARD) })
   render(<App client={client()} />)
-  await screen.findByRole('tab', { name: /Texans at Chargers/ })
+  // The live poll has answered; the board has not. Nothing may pick a default yet.
+  await screen.findByText(copy.loading)
+  expect(useStore.getState().gameId).toBe('2026_09_BUF_MIN')
   await act(async () => { release(); await held })
   await screen.findByRole('tab', { name: /Bills at Vikings/ })
   expect(useStore.getState().gameId).toBe('2026_09_BUF_MIN')
   expect(screen.getByRole('tab', { name: /Bills at Vikings/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('the bug row and the game page run on the same 20 s hold as the left column', async () => {
+  serve()
+  const c = client()
+  render(<App client={c} />)
+  const bug = await screen.findByRole('tab', { name: /Texans at Chargers/ })
+  expect(bug).toHaveTextContent('38')
+  // A fresh poll lands with a new score; the page must not show it for 20 s.
+  const next = JSON.parse(JSON.stringify(LIVE)) as typeof LIVE
+  const hou = next.games.find((g) => g.game_id === '2026_09_HOU_LAC')!
+  hou.live.away.score = 45
+  hou.live.detail = '9:30 - 4th'
+  await act(async () => { c.setQueryData(['live'], next); await new Promise((r) => setTimeout(r, 50)) })
+  expect(screen.getByRole('tab', { name: /Texans at Chargers/ })).toHaveTextContent('38')
+  expect(screen.getByRole('tab', { name: /Texans at Chargers/ })).not.toHaveTextContent('45')
+  expect(screen.getByRole('tab', { name: /Texans at Chargers/ })).toHaveTextContent('12:47')
+})
+
+test('while the board loads the page says so, and a failed first load offers a retry', async () => {
+  let fail = true
+  serve({ '/api/bets/board': () => { if (fail) throw new Error('engine busy'); return BOARD } })
+  render(<App client={client()} />)
+  expect(await screen.findByText(copy.boardFailed)).toBeInTheDocument()
+  expect(screen.getByText('engine busy')).toBeInTheDocument()
+  fail = false
+  await userEvent.click(screen.getByRole('button', { name: copy.retry }))
+  expect(await screen.findByRole('tab', { name: /Bills at Vikings/ })).toBeInTheDocument()
+})
+
+test('the board shows a loading line before its first answer', async () => {
+  let release!: () => void
+  const held = new Promise<void>((r) => { release = r })
+  serve({ '/api/bets/board': () => held.then(() => BOARD) })
+  render(<App client={client()} />)
+  expect(await screen.findByText(copy.loading)).toBeInTheDocument()
+  await act(async () => { release(); await held })
+  await screen.findByRole('tab', { name: /Bills at Vikings/ })
+  expect(screen.queryByText(copy.loading)).toBeNull()
 })

@@ -8,7 +8,8 @@ import { stateTone } from './LiveLegs'
 
 // The total and the spread turn on the next score, and so does any anytime touchdown leg.
 export function NextScore({ live, book }: { live: LiveGame; book: BookKey }) {
-  const markets = live.lines.markets.filter((m) => m.market === 'total' || m.market === 'spread')
+  // A game frozen before the lines feature carries no lines at all.
+  const markets = (live.lines?.markets ?? []).filter((m) => m.market === 'total' || m.market === 'spread')
   const tds = picks(live.books[book]?.legs ?? []).filter((l) => l.stat === 'anytime_td')
   if (markets.length === 0 && tds.length === 0) return null
   return (
