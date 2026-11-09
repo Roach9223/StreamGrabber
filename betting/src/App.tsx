@@ -9,6 +9,7 @@ import { Header } from '@/components/Header'
 import { Pane } from '@/components/Pane'
 import { copy } from '@/copy'
 import { allGames, defaultGame, liveFor } from '@/lib/games'
+import { GamePage } from '@/features/game/GamePage'
 import { LeftColumn } from '@/features/left/LeftColumn'
 import { useStore } from '@/store'
 
@@ -66,7 +67,7 @@ function Shell() {
                 {view === 'week' ? (
                   <h2 className="p-6 text-lg font-semibold">{copy.weekBug}</h2>
                 ) : selected ? (
-                  <h2 className="p-6 text-lg font-semibold">{selected.away} at {selected.home}</h2>
+                  <GamePage game={selected} live={lv} book={book} board={board.data} />
                 ) : null}
               </Pane>
             </div>

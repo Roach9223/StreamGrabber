@@ -52,6 +52,8 @@ export interface Tier {
   ev: number
   need: string
   stake: number
+  because?: string
+  against?: string
 }
 export interface Tiers { safe: Tier | null; value: Tier | null; aggressive: Tier | null; why: string | null }
 
@@ -100,7 +102,7 @@ export interface TeamOut {
   load_off: number
   load_def: number
   groups: Record<string, number>
-  regulars: { name: string; position: string; side?: string }[]
+  regulars: { player_id?: string; name: string; position: string; group?: string; share?: number; why?: string }[]
 }
 export interface Read { text: string; team: string; slot: string }
 export interface Brief {
