@@ -23,7 +23,8 @@ export function Header({ week, linesPulled, stale, refreshing, onRefresh, canRef
   const age = linesPulled ? fmtAge((Date.now() - new Date(linesPulled).getTime()) / 60000) : null
   return (
     <header className="flex min-h-[60px] shrink-0 flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-6 py-2">
-      <h1 className="text-xl font-semibold tracking-tight">{copy.title}</h1>
+      {/* The shell above the frame already shows "Betting"; this heads the document without doubling it. */}
+      <h1 className="sr-only">{copy.title}</h1>
       <p className="flex items-center gap-3 text-sm text-muted">
         {week != null && <span>{copy.week(week)}</span>}
         {age && <span>{copy.linesAge(age)}</span>}

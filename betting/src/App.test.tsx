@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { api } from './api/client'
@@ -38,7 +38,8 @@ beforeEach(() => {
 test('shows the page title', async () => {
   serve()
   render(<App client={client()} />)
-  expect(screen.getByRole('heading', { name: copy.title })).toBeInTheDocument()
+  // The shell above the iframe already shows "Betting"; the app's own title is for the document, not the eye.
+  expect(screen.getByRole('heading', { name: copy.title })).toHaveClass('sr-only')
 })
 
 test('one bug per game in kickoff order, after the Week bug', async () => {
@@ -138,4 +139,28 @@ test('selecting another game shows that game at once; the 20 s hold does not car
   const left = screen.getByRole('region', { name: 'Picks' })
   expect(within(left).getByRole('heading', { name: /^Final/ })).toBeInTheDocument()
   expect(within(left).queryByRole('heading', { name: copy.liveLegs })).toBeNull()
+})
+
+test('a Bet button on the shell board selects that game, even from the week view', async () => {
+  serve()
+  render(<App client={client()} />)
+  await screen.findByRole('tab', { name: /Bills at Vikings/ })
+  await userEvent.click(screen.getByRole('tab', { name: copy.weekBug }))
+  expect(useStore.getState().view).toBe('week')
+  act(() => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'select', gameId: '2026_09_BUF_MIN' }, origin: location.origin })) })
+  expect(useStore.getState()).toMatchObject({ view: 'game', gameId: '2026_09_BUF_MIN' })
+  expect(screen.getByRole('tab', { name: /Bills at Vikings/ })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('a remembered game before kickoff stands when the live poll answers before the board', async () => {
+  localStorage.setItem('betting.gameId', '2026_09_BUF_MIN')
+  let release!: () => void
+  const held = new Promise<void>((r) => { release = r })
+  serve({ '/api/bets/board': () => held.then(() => BOARD) })
+  render(<App client={client()} />)
+  await screen.findByRole('tab', { name: /Texans at Chargers/ })
+  await act(async () => { release(); await held })
+  await screen.findByRole('tab', { name: /Bills at Vikings/ })
+  expect(useStore.getState().gameId).toBe('2026_09_BUF_MIN')
+  expect(screen.getByRole('tab', { name: /Bills at Vikings/ })).toHaveAttribute('aria-selected', 'true')
 })

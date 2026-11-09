@@ -110,16 +110,6 @@
     <!-- Betting: only reachable while a local betting engine answers -->
     <section class="view" id="view-betting" hidden>
       <iframe id="betting-frame" src="/betting/index.html" title="Betting"></iframe>
-      <div class="mode" hidden>
-        <div class="books" role="group" aria-label="Which book"></div>
-        <div class="right">
-          <button class="btn small" id="bets-refresh" type="button" title="Pull fresh lines for the games in the next kickoff window">Refresh lines</button>
-          <button class="btn small ghost" id="bets-refresh-all" type="button" title="Pull fresh lines for every game this week">All games</button>
-        </div>
-      </div>
-      <div id="bets-strip" class="strip" hidden></div>
-      <div id="bets-status" class="status" role="status" aria-live="polite" hidden></div>
-      <div id="bets" hidden></div>
     </section>
 
     <!-- History -->
@@ -199,19 +189,6 @@
     </div>
   </div>
 </aside>
-
-<dialog id="bet" aria-labelledby="bet-title">
-  <div class="bet-head">
-    <div>
-      <div class="eyebrow" id="bet-when"></div>
-      <h2 id="bet-title"></h2>
-    </div>
-    <button id="bet-close" class="btn small ghost icon" type="button" aria-label="Close">×</button>
-  </div>
-  <div class="mode"><div class="books" role="group" aria-label="Which book"></div></div>
-  <div id="bet-strip" class="strip"></div>
-  <div id="bet-body"></div>
-</dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>

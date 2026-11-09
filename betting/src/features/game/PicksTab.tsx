@@ -26,13 +26,6 @@ export function PicksTab({ game, book }: { game: Game; book: BookKey }) {
   const b = game.brief
   return (
     <div className="flex flex-col gap-6">
-      {legs.length > 0 && (
-        <ul aria-label={copy.picks} className="grid grid-cols-1 gap-x-6 @min-[900px]:grid-cols-2">
-          {legs.map((l) => (
-            <li key={`${l.player_id}-${l.stat}-${l.line}`}><PickLine leg={l} role={roleFor(lines, l)} /></li>
-          ))}
-        </ul>
-      )}
       <TierCards tiers={gb?.tiers} />
       {b && (
         <section aria-label={copy.brief} className="flex flex-col gap-3 rounded-md bg-panel p-4">
@@ -54,6 +47,14 @@ export function PicksTab({ game, book }: { game: Game; book: BookKey }) {
             </ul>
           )}
         </section>
+      )}
+      {/* The left column lists these already, so they close the tab rather than open it. */}
+      {legs.length > 0 && (
+        <ul aria-label={copy.picks} className="grid grid-cols-1 gap-x-6 @min-[900px]:grid-cols-2">
+          {legs.map((l) => (
+            <li key={`${l.player_id}-${l.stat}-${l.line}`}><PickLine leg={l} role={roleFor(lines, l)} /></li>
+          ))}
+        </ul>
       )}
     </div>
   )

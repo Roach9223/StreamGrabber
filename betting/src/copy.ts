@@ -94,6 +94,7 @@ export const copy = {
   winRate: 'win rate',
   boardSaid: (p: string) => `board said ${p}`,
   units: 'units',
+  noPrices: 'no prices',
   atClose: 'at the close',
   beatClose: (p: string) => `beat it ${p}`,
   beatCloseHead: 'beat the close',

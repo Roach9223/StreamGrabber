@@ -10,6 +10,7 @@ import { Pane } from '@/components/Pane'
 import { Slide } from '@/components/motion'
 import { copy } from '@/copy'
 import { allGames, defaultGame, liveFor } from '@/lib/games'
+import { listenShell } from '@/lib/shell'
 import { GamePage } from '@/features/game/GamePage'
 import { LeftColumn } from '@/features/left/LeftColumn'
 import { RecordView } from '@/features/record/RecordView'
@@ -29,10 +30,15 @@ function Shell() {
   const stale = (board.isError && !!board.data) || (live.isError && !!live.data)
 
   // A remembered game stands while it is on the board; otherwise the first in play, else the next kickoff.
-  const selectedId = gameId && games.some((g) => g.game_id === gameId) ? gameId : defaultGame(games, live.data)?.game_id ?? null
+  // The default waits for the board to answer: the live poll alone lists only games that have kicked off,
+  // and falling back on it would lose a remembered game before kickoff.
+  const settled = board.isSuccess || board.isError
+  const selectedId = gameId && games.some((g) => g.game_id === gameId) ? gameId : settled ? defaultGame(games, live.data)?.game_id ?? null : null
   useEffect(() => {
     if (selectedId && selectedId !== gameId) set({ gameId: selectedId })
   }, [selectedId, gameId, set])
+  // A Bet button on the shell's board names a game; show it whatever view was open.
+  useEffect(() => listenShell((id) => set({ view: 'game', gameId: id })), [set])
 
   const onRefresh = () =>
     refresh.mutate('next', {

@@ -40,6 +40,10 @@ test('Picks: the tiers with chance, pays, need and stake, and the brief', () => 
   expect(brief).toHaveTextContent('Baker Mayfield')
   expect(brief).toHaveTextContent('Caleb Williams')
   expect(brief).toHaveTextContent('dropbacks blitzed')
+  // The left column already lists the picks, so the tab leads with what is only here: the slips and the brief.
+  const list = screen.getByRole('list', { name: copy.picks })
+  expect(safe.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(brief.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
 test('Props: two offenses, away left, with the quarterback, the out load and the slots', () => {

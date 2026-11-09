@@ -15,7 +15,8 @@ export function RecordStrip({ record, book }: { record: RecordPayload | undefine
         { label: copy.graded, value: String(s.n) },
         { label: copy.wonLost, value: `${s.won}-${s.lost}` },
         { label: copy.winRate, value: pct(s.rate, 0), sub: copy.boardSaid(pct(s.said, 0)), tone: s.rate >= s.said ? 'text-green' : '' },
-        { label: copy.units, value: fmtUnits(s.units), tone: s.units == null ? '' : s.units >= 0 ? 'text-green' : 'text-red' },
+        // A pick-em book prices nothing, so it has no units to count.
+        { label: copy.units, value: s.units == null ? copy.noPrices : fmtUnits(s.units), tone: s.units == null ? 'text-dim text-sm font-normal' : s.units >= 0 ? 'text-green' : 'text-red' },
         { label: copy.atClose, value: pct(s.clv), sub: s.beat == null ? undefined : copy.beatClose(pct(s.beat, 0)), tone: (s.clv ?? 0) > 0 ? 'text-green' : '' },
       ]
     : []
@@ -31,7 +32,7 @@ export function RecordStrip({ record, book }: { record: RecordPayload | undefine
       ) : (
         cells.map((c) => (
           <span key={c.label} className="flex min-w-0 flex-col">
-            <span className={cn('num truncate text-lg font-semibold leading-tight', c.tone)}>{c.value || '·'}</span>
+            <span className={cn('num truncate text-lg font-semibold leading-tight', c.tone)}>{c.value}</span>
             <span className="truncate text-2xs uppercase tracking-wide text-muted">{c.label}</span>
             {c.sub && <span className="truncate text-2xs text-dim">{c.sub}</span>}
           </span>

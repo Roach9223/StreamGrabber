@@ -95,6 +95,13 @@ test('the record strip shows five numbers for the book and opens the record view
   expect(useStore.getState().view).toBe('record')
 })
 
+test('the record strip says why a pick-em book has no units instead of a dot', () => {
+  render(<LeftColumn game={tbChi} live={undefined} book="underdog" record={record} />)
+  const strip = screen.getByRole('button', { name: copy.record })
+  expect(strip).toHaveTextContent(copy.noPrices)
+  expect(strip).not.toHaveTextContent('·')
+})
+
 test('the situation block links out to the Football board through the shell', async () => {
   const post = vi.fn()
   vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: post } as unknown as Window)

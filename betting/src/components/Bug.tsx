@@ -32,12 +32,13 @@ export function stateLine(game: Game, live: LiveGame | undefined, state: GameSta
   return live.live.detail || `${live.live.period} ${live.live.clock}`
 }
 
-function TeamBlock({ code, score }: { code: string; score?: number }) {
+// The two blocks fill the bug's left edge, the spine of a broadcast bug, with the score beside each.
+function TeamBlock({ code, score, edge }: { code: string; score?: number; edge: 'top' | 'bottom' }) {
   const c = teamColor(code)
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex h-1/2 items-center gap-2">
       <span
-        className="num inline-flex h-5 w-10 items-center justify-center rounded-sm text-xs font-bold"
+        className={cn('num inline-flex h-full w-11 items-center justify-center text-xs font-bold', edge === 'top' ? 'rounded-tl-md' : 'rounded-bl-md')}
         style={{ background: c.bg, color: c.fg }}
       >
         {code}
@@ -60,13 +61,13 @@ export function Bug({ game, live, state, count, selected, tabIndex, onSelect, no
       data-game={game.game_id}
       onClick={onSelect}
       className={cn(
-        'grid h-[72px] w-[196px] shrink-0 grid-cols-[auto_1fr] items-center gap-x-3 rounded-md bg-panel px-3 text-left outline-none ring-ink transition-[box-shadow] duration-150',
+        'grid h-[72px] w-[196px] shrink-0 grid-cols-[auto_1fr] items-center gap-x-3 rounded-md bg-panel pr-3 text-left outline-none ring-ink transition-[box-shadow] duration-150',
         selected ? 'ring-2' : 'hover:bg-raised focus-visible:ring-2',
       )}
     >
-      <span className="flex flex-col gap-1.5">
-        <TeamBlock code={away} score={scores ? live.live.away.score : undefined} />
-        <TeamBlock code={home} score={scores ? live.live.home.score : undefined} />
+      <span className="flex h-full flex-col">
+        <TeamBlock code={away} score={scores ? live.live.away.score : undefined} edge="top" />
+        <TeamBlock code={home} score={scores ? live.live.home.score : undefined} edge="bottom" />
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="num flex items-center gap-1.5 truncate text-sm font-semibold">
