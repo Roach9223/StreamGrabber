@@ -16,7 +16,7 @@ const svg = (px) => `<!doctype html><html><body style="margin:0;background:trans
 <svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 64 64">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#4dff9c"/><stop offset="1" stop-color="#22d477"/>
+      <stop offset="0" stop-color="#45d8e6"/><stop offset="1" stop-color="#18a9b8"/>
     </linearGradient>
   </defs>
   <rect x="2" y="2" width="60" height="60" rx="14" fill="#0b0d10"/>
