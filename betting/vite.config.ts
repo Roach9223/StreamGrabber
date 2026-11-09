@@ -8,7 +8,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   base: '/betting/',
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
+  resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
   build: { outDir: '../public/betting', emptyOutDir: true },
   server: { proxy: { '/api': 'http://127.0.0.1:47811' } },
   test: {
