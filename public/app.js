@@ -1029,12 +1029,13 @@
   const lineCell = (g) => {
     const c = el('div', 'cell' + (good(g) ? ' edge' : g.ok ? '' : ' off'));
     const st = el('div', 'st'); st.appendChild(el('span', '', STAT_WORD[g.stat] || g.stat));
-    if (g.pred != null && g.stat !== 'anytime_td') st.appendChild(el('span', 'proj', `we say ${fmt(g.pred)}`));
     const side = (mark, word, s, on) => { const x = el('div', 'cside' + (on ? ' on' : '')); x.append(el('span', 'ar', mark), el('span', '', word), el('span', 'pc', s ? pct0(s.win) : ''), el('span', 'pr', s && s.price != null ? american(s.price) : '')); return x; };
     const sides = el('div', 'csides');
     if (g.stat === 'anytime_td') sides.appendChild(side('●', 'Scores', g, true));
     else { const words = g.price == null ? ['Higher', 'Lower'] : ['Over', 'Under'], o = g.other; sides.append(side('▲', words[0], g.side === 'over' ? g : o, g.side === 'over'), side('▼', words[1], g.side === 'under' ? g : o, g.side === 'under')); }
-    c.append(st, el('div', 'cl', g.stat === 'anytime_td' ? 'TD' : String(g.line)), sides);
+    c.append(st, el('div', 'cl', g.stat === 'anytime_td' ? 'TD' : String(g.line)));
+    if (g.pred != null && g.stat !== 'anytime_td') c.appendChild(el('div', 'proj', `We say ${fmt(g.pred)}`));
+    c.appendChild(sides);
     c.title = [`Market ${pct(g.market)}`, `Model ${g.model == null ? 'none' : pct(g.model)}`, `${g.books} sportsbook${g.books === 1 ? '' : 's'}`,
       good(g) ? `${g.price == null ? signed(g.edge, ' pts') : signed(g.edge)} over break-even` : g.ok ? 'Below break-even' : 'Left out', ...(g.flags || [])].filter(Boolean).join(' · ');
     const lv = liveOf(g); if (lv) { const now = nowBlock({ ...g, live: lv }, true); now.firstChild.appendChild(stateBadge(lv)); c.appendChild(now); }
@@ -1061,7 +1062,7 @@
     if (p.status) h.appendChild(el('span', 'badge warn', p.status));
     const q = p.pos === 'QB' && G.brief ? (G.brief.quarterbacks || []).find((x) => x.team === p.team) : null;
     if (q && q.name === p.name) h.appendChild(el('span', 'badge ok', q.new ? 'New starter' : 'Starts'));
-    h.appendChild(el('small', '', [p.share != null && `${Math.round(p.share * 100)}% of snaps`, `${p.lines.length} line${p.lines.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')));
+    if (p.share != null) h.appendChild(el('small', '', `${Math.round(p.share * 100)}% of snaps`));
     const cells = el('div', 'cells'); for (const l of p.lines) cells.appendChild(lineCell(l));
     s.append(h, cells);
     return s;
@@ -1071,10 +1072,10 @@
     for (const p of men) { const x = el('span', 'also-p'); x.append(el('b', '', p.name), el('span', '', `${p.role} · ${p.lines.filter((l) => l.stat !== 'anytime_td').map((l) => `${l.line} ${STAT_SHORT[l.stat] || l.stat}`).join(', ') || 'TD only'}`)); a.appendChild(x); }
     return a;
   };
+  const nth = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   const readNode = (code, r) => {
-    const n = tinted(el('div', 'read'), code), [head, ...rest] = r.text.split('. '), s = el('span');
-    s.append(el('b', '', head + (rest.length ? '. ' : '')), document.createTextNode(rest.join('. ')));
-    n.append(el('span', 'rtag', r.slot), s);
+    const n = tinted(el('div', 'read'), code), [head, ...rest] = r.text.replace(/\(rank (\d+)\)/g, (m, d) => `(${nth(+d)})`).split('. ');
+    n.append(el('span', 'rtag', r.slot), el('b', '', head.replace(/\.$/, '')), el('span', 'rnums', rest.join('. ')));
     return n;
   };
   // What a side of the ball is missing, from the out block: the regulars by name, or the load with no regular behind it.
@@ -1089,7 +1090,7 @@
   const columnNode = (G, code, opp, isAway, men, poses, showAlso, pickOf) => {
     const col = el('div', 'tcol'), team = isAway ? G.away : G.home, other = isAway ? G.home : G.away;
     const h = tinted(el('div', 'team-h'), code), q = G.brief ? (G.brief.quarterbacks || []).find((x) => x.team === code) : null, load = loadWords(G.out && G.out[code], 'offense');
-    h.append(el('b', '', `${nick(team)} offense`), el('span', '', [q && q.name && `${q.name} at quarterback`, isAway ? 'Away' : 'Home'].filter(Boolean).join(' · ')), el('span', load.ok ? 'ok' : '', load.text));
+    h.append(el('b', '', `${nick(team)} offense`), el('span', '', [q && q.name && `${q.name} at quarterback`, isAway ? 'Away' : 'Home'].filter(Boolean).join(' · ')), el('span', '', load.text));
     col.appendChild(h);
     for (const r of ((G.brief && G.brief.reads) || []).filter((x) => x && typeof x === 'object' && x.team === code && (poses.includes(x.slot) || x.slot === 'Team'))) col.appendChild(readNode(code, r));
     const mine = poses.flatMap((pos) => men.filter((p) => p.team === code && p.pos === pos).sort((a, b) => a.rank - b.rank)), shown = showAlso ? mine.filter((p) => p.starter) : mine;
@@ -1138,6 +1139,7 @@
   const COMPANION_DELAY = 20000;
   let comp = { gid: '', snaps: [] };
   const WORDS = { won: 'Won', lost: 'Lost', push: 'Push', ahead: 'Ahead', behind: 'Behind', open: 'Open' };
+  const DRIVE_WORDS = { Downs: 'turnover on downs', 'Missed FG': 'missed field goal', 'End of Half': 'end of half', 'End of Game': 'end of game', TD: 'touchdown', FG: 'field goal', INT: 'interception', 'Blocked FG': 'blocked field goal', 'Blocked Punt': 'blocked punt' };
   const companionNode = (lv, men, pickOf, markets, part) => {
     const key = JSON.stringify([lv.situation, lv.drives, lv.live.home && lv.live.home.score, lv.live.away && lv.live.away.score]);
     if (comp.gid !== lv.game_id) comp = { gid: lv.game_id, snaps: [] };
@@ -1150,8 +1152,8 @@
     const [, , away, home] = String(lv.game_id).split('_'), same = (a, b) => teamCode(a) === teamCode(b), nickOf = (c) => nick(same(c, away) ? lv.away : same(c, home) ? lv.home : c);
     const w = el('div', 'comp'), tch = (box, a, b, st, c) => { const r = el('div', 'tch'); r.append(el('b', '', a), el('span', 'w', b)); const x = el('span', `c ${st}`, c); x.appendChild(el('small', '', WORDS[st] || st)); r.appendChild(x); box.appendChild(r); };
     const ball = tinted(el('div', 'cbox ball'), s.sit.team);
-    ball.append(el('h4', '', s.sit.result ? `${nickOf(s.sit.team)} drive over: ${s.sit.result.toLowerCase()}` : `${nickOf(s.sit.team)} ball`), el('div', 'down', s.sit.down || s.sit.drive || ''), el('div', 'last', s.sit.last || ''));
-    for (const d of s.drives.slice(0, 3)) ball.appendChild(el('div', 'drv', [nickOf(d.team), d.result, d.description].filter(Boolean).join(' · ')));
+    ball.append(el('h4', '', s.sit.result ? `${nickOf(s.sit.team)} drive over: ${s.sit.result.toLowerCase()}` : `${nickOf(s.sit.team)} ball`), el('div', 'down', s.sit.down || s.sit.drive || ''), el('div', 'last', (s.sit.last || '').replace(/^\([^)]*\)\s*/, '')));
+    for (const d of s.drives.slice(0, 3)) { const x = el('div', 'drv'); x.append(el('b', '', nickOf(d.team)), document.createTextNode(' ' + [d.result && (DRIVE_WORDS[d.result] || d.result.toLowerCase()), d.description].filter(Boolean).join(', '))); ball.appendChild(x); }
     ball.appendChild(el('div', 'lag', s.at <= cut ? 'Plays held 20 s to match the stream. Counts are not held.' : 'First look is live; from here plays are held 20 s to match the stream.'));
     w.appendChild(ball);
     const touch = el('div', 'cbox'); touch.appendChild(el('h4', '', 'This drive touches'));
