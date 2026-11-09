@@ -227,8 +227,10 @@ export interface RecordRow {
 }
 export interface RecordPayload { at: string; games: Record<string, unknown>; waiting: unknown; errors: unknown; rows: RecordRow[]; summary: Summary[] }
 
-export interface Health {
-  up: boolean
+// The shell answers { up: false } alone while the engine is down.
+export type Health = { up: false } | HealthUp
+export interface HealthUp {
+  up: true
   ok: boolean
   busy: string | null
   week: number

@@ -1,8 +1,108 @@
-import { render, screen } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import App from './App'
+import { api } from './api/client'
 import { copy } from './copy'
+import { BOARD, LIVE, RECORD } from './test/fixtures'
 
-test('shows the page title', () => {
-  render(<App />)
+vi.mock('./api/client', () => ({ api: vi.fn() }))
+const mockApi = vi.mocked(api)
+
+const HEALTH = { up: true, ok: true, busy: null, week: 9, made: BOARD.made, lines_pulled: BOARD.lines_pulled, credits_left: 1081, halftime: true, final_call: true, closing: true }
+
+type Routes = Partial<Record<string, (body?: unknown) => unknown | Promise<unknown>>>
+const serve = (over: Routes = {}) => {
+  const routes: Routes = {
+    '/api/bets/health': () => HEALTH,
+    '/api/bets/board': () => BOARD,
+    '/api/bets/live': () => LIVE,
+    '/api/bets/record': () => RECORD,
+    ...over,
+  }
+  mockApi.mockImplementation(async (path: string, body?: unknown) => {
+    const r = routes[path]
+    if (!r) throw new Error(`no route ${path}`)
+    return r(body) as never
+  })
+}
+
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+
+beforeEach(() => {
+  localStorage.clear()
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
+test('shows the page title', async () => {
+  serve()
+  render(<App client={client()} />)
   expect(screen.getByRole('heading', { name: copy.title })).toBeInTheDocument()
+})
+
+test('one bug per game in kickoff order, after the Week bug', async () => {
+  serve()
+  render(<App client={client()} />)
+  await screen.findByRole('tab', { name: /Bills at Vikings/ })
+  const row = screen.getByRole('tablist', { name: copy.games })
+  const tabs = within(row).getAllByRole('tab')
+  expect(tabs).toHaveLength(1 + 13 + 2)
+  expect(tabs[0]).toHaveAccessibleName(copy.weekBug)
+  expect(tabs[1]).toHaveAccessibleName(/Jaguars at Ravens, Final/)
+  expect(tabs[10]).toHaveAccessibleName(/Texans at Chargers/)
+  expect(tabs[15]).toHaveAccessibleName(/Bills at Vikings/)
+})
+
+test('the first game in play is selected at load and ArrowRight moves the selection', async () => {
+  serve()
+  const user = userEvent.setup()
+  render(<App client={client()} />)
+  const first = await screen.findByRole('tab', { name: /Texans at Chargers/ })
+  expect(first).toHaveAttribute('aria-selected', 'true')
+  first.focus()
+  await user.keyboard('{ArrowRight}')
+  const next = screen.getByRole('tab', { name: /Cardinals at Seahawks/ })
+  expect(next).toHaveAttribute('aria-selected', 'true')
+  expect(first).toHaveAttribute('aria-selected', 'false')
+  expect(next).toHaveFocus()
+  expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+})
+
+test('engine down shows the empty state with the start hint', async () => {
+  serve({ '/api/bets/health': () => ({ up: false }) })
+  render(<App client={client()} />)
+  expect(await screen.findByText(copy.engineDown)).toBeInTheDocument()
+  expect(screen.getByText(copy.engineHint)).toBeInTheDocument()
+})
+
+test('a failed live poll after data keeps the bugs and shows the stale badge', async () => {
+  let fail = false
+  serve({ '/api/bets/live': () => { if (fail) throw new Error('timeout'); return LIVE } })
+  const qc = client()
+  render(<App client={qc} />)
+  await screen.findByRole('tab', { name: /Texans at Chargers/ })
+  fail = true
+  await qc.refetchQueries({ queryKey: ['live'] })
+  expect(await screen.findByText(copy.stale)).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: /Texans at Chargers/ })).toBeInTheDocument()
+})
+
+test('Refresh shows progress while it runs and toasts when done', async () => {
+  let done!: (v: unknown) => void
+  serve({ '/api/bets/refresh': () => new Promise((r) => { done = r }) })
+  const user = userEvent.setup()
+  render(<App client={client()} />)
+  const btn = await screen.findByRole('button', { name: copy.refresh })
+  await user.click(btn)
+  expect(await screen.findByRole('button', { name: copy.refreshing })).toBeDisabled()
+  done(BOARD)
+  expect(await screen.findByText(copy.refreshed)).toBeInTheDocument()
+})
+
+test('a failed Refresh toasts the error', async () => {
+  serve({ '/api/bets/refresh': () => { throw new Error('The lines service said no.') } })
+  const user = userEvent.setup()
+  render(<App client={client()} />)
+  await user.click(await screen.findByRole('button', { name: copy.refresh }))
+  expect(await screen.findByText('The lines service said no.')).toBeInTheDocument()
 })

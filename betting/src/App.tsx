@@ -1,11 +1,88 @@
-import { copy } from './copy'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useEffect, useMemo } from 'react'
+import { toast } from 'sonner'
+import { Toaster } from '@/components/ui/sonner'
+import { useBoard, useHealth, useLive, useRefresh } from '@/api/queries'
+import { BugRow } from '@/components/BugRow'
+import { Empty } from '@/components/Empty'
+import { Header } from '@/components/Header'
+import { Pane } from '@/components/Pane'
+import { copy } from '@/copy'
+import { allGames, bugCount, defaultGame, liveFor } from '@/lib/games'
+import { useStore } from '@/store'
 
-export default function App() {
+function Shell() {
+  const health = useHealth()
+  const up = !!health.data?.up && health.data.ok
+  const board = useBoard(up)
+  const live = useLive(up)
+  const refresh = useRefresh()
+  const { book, gameId, view, set } = useStore()
+
+  const games = useMemo(() => allGames(board.data, live.data), [board.data, live.data])
+  const stale = (board.isError && !!board.data) || (live.isError && !!live.data)
+
+  // A remembered game stands while it is on the board; otherwise the first in play, else the next kickoff.
+  const selectedId = gameId && games.some((g) => g.game_id === gameId) ? gameId : defaultGame(games, live.data)?.game_id ?? null
+  useEffect(() => {
+    if (selectedId && selectedId !== gameId) set({ gameId: selectedId })
+  }, [selectedId, gameId, set])
+
+  const onRefresh = () =>
+    refresh.mutate('next', {
+      onSuccess: () => toast.success(copy.refreshed),
+      onError: (e) => toast.error(e.message),
+    })
+
+  const week = health.data?.up ? health.data.week : board.data?.week
+  const selected = games.find((g) => g.game_id === selectedId)
+  const lv = selected ? liveFor(live.data, selected.game_id) : undefined
+
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-[60px] items-center gap-4 border-b border-line px-6">
-        <h1 className="text-xl font-semibold">{copy.title}</h1>
-      </header>
+      <Header
+        week={week}
+        linesPulled={board.data?.window?.lines_pulled}
+        stale={stale}
+        refreshing={refresh.isPending}
+        onRefresh={onRefresh}
+        canRefresh={up}
+      />
+      {health.isSuccess && !up ? (
+        <Empty kind="engineDown" />
+      ) : up && board.isSuccess && games.length === 0 ? (
+        <Empty kind="noGames" />
+      ) : (
+        <>
+          <BugRow games={games} live={live.data} book={book} selectedId={selectedId} />
+          <main className="@container min-h-0 flex-1">
+            <div className="grid h-full grid-cols-1 content-start overflow-y-auto @min-[1100px]:grid-cols-[520px_minmax(0,1fr)] @min-[1100px]:content-stretch @min-[1100px]:overflow-hidden">
+              <Pane label="Picks" className="border-b border-line @min-[1100px]:h-full @min-[1100px]:overflow-y-auto @min-[1100px]:border-r @min-[1100px]:border-b-0">
+                {selected && (
+                  <div className="p-6 text-sm text-muted">{bugCount(selected, book, lv)}</div>
+                )}
+              </Pane>
+              <Pane label="Game" className="@min-[1100px]:h-full @min-[1100px]:overflow-y-auto">
+                {view === 'week' ? (
+                  <h2 className="p-6 text-lg font-semibold">{copy.weekBug}</h2>
+                ) : selected ? (
+                  <h2 className="p-6 text-lg font-semibold">{selected.away} at {selected.home}</h2>
+                ) : null}
+              </Pane>
+            </div>
+          </main>
+        </>
+      )}
+      <Toaster position="bottom-right" />
     </div>
+  )
+}
+
+export default function App({ client }: { client?: QueryClient }) {
+  const qc = useMemo(() => client ?? new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }), [client])
+  return (
+    <QueryClientProvider client={qc}>
+      <Shell />
+    </QueryClientProvider>
   )
 }
