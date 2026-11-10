@@ -6,7 +6,8 @@ import { useStore, type Tab } from '@/store'
 import { BooksResult } from './BooksResult'
 import { GameTab } from './GameTab'
 import { Matchup } from './Matchup'
-import { ParlaysTab, slipCount } from './ParlaysTab'
+import { slipCount } from '@/lib/parlay'
+import { ParlaysTab } from './ParlaysTab'
 import { PropsTab } from './PropsTab'
 
 interface Props { game: Game; live: LiveGame | undefined; book: BookKey; record: RecordPayload | undefined }

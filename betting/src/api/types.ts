@@ -54,8 +54,22 @@ export interface Tier {
   stake: number
   because?: string
   against?: string
+  games?: string[] // the games its legs are in
+  mults?: number[] // a flex entry: what it pays by number of misses
 }
-export interface Tiers { safe: Tier | null; value: Tier | null; aggressive: Tier | null; why: string | null }
+export type TierKey = 'safe' | 'value' | 'aggressive' | 'payout'
+// Since Nov 9, 2026 a category is a list, best first. A game saved before that holds one entry or null.
+export type TierSlot = Tier[] | Tier | null
+export interface Tiers {
+  safe: TierSlot
+  value: TierSlot
+  aggressive: TierSlot
+  payout?: TierSlot
+  why: string | null
+  empty?: Partial<Record<TierKey, string>> // why a category has nothing
+}
+// A week parlay as it stood before its first leg kicked off, with every leg marked.
+export interface WeekParlay { week: string; book: BookKey; key: TierKey; first: string; kickoffs: Record<string, string>; entry: Tier }
 
 export interface BookRecord { won: number; lost: number; push: number; none: number; open: number }
 export interface GameBook { legs: Leg[]; lines: Line[]; tiers: Tiers; record?: BookRecord }
@@ -182,10 +196,10 @@ export interface LiveGame extends Game {
   situation: Situation | null
   drives: Drive[]
 }
-export interface LivePayload { at: string; games: LiveGame[]; halftime: { on: boolean; games: number; legs: number } }
+export interface LivePayload { at: string; games: LiveGame[]; week?: WeekParlay[]; halftime: { on: boolean; games: number; legs: number } }
 
 export interface Summary {
-  kind: 'prop' | 'stack'
+  kind: 'prop' | 'stack' | 'week'
   by: 'book' | 'stat' | 'side' | 'by' | 'tier'
   book: BookKey
   key: string
@@ -207,8 +221,9 @@ export interface RecordRow {
   week: string
   game: string
   kickoff: string
-  kind: 'prop' | 'stack'
+  kind: 'prop' | 'stack' | 'week'
   tier?: string
+  picks?: { player: string | null; label: string; state: string }[] // a parlay's legs
   book: BookKey
   player: string
   label: string

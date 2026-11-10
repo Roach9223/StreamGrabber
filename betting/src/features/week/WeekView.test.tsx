@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
-import type { Board, BookKey, LivePayload, RecordPayload } from '@/api/types'
+import type { Board, BookKey, LivePayload, RecordPayload, WeekParlay } from '@/api/types'
 import { copy } from '@/copy'
+import { tierList } from '@/lib/parlay'
 import { useStore } from '@/store'
 import { BOARD, LIVE, RECORD } from '@/test/fixtures'
 import { WeekView } from './WeekView'
@@ -34,12 +35,28 @@ test('settled games stay out of the best picks; games in play stay in', () => {
   expect(list).toHaveTextContent('Ladd McConkey') // Texans at Chargers, in play
 })
 
-test('the week parlays show for a book that has them, with the note that they are not graded', () => {
+test('the week parlays come first, by category, each tagged with its game or games', () => {
   setup()
   const card = screen.getByRole('region', { name: copy.weekCard })
   expect(card).toHaveTextContent('2-leg parlay')
   expect(card).toHaveTextContent(copy.pays('+237'))
-  expect(card).toHaveTextContent(copy.weekNotGraded)
+  const one = tierList(board.books.draftkings.week, 'safe')[0]
+  const safe = within(card).getByRole('region', { name: copy.tiers.safe })
+  for (const id of new Set(one.legs.map((l) => l.game_id))) expect(safe).toHaveTextContent(id.split('_').slice(2).join(' at '))
+  const picks = screen.getByRole('region', { name: copy.bestPicks })
+  expect(card.compareDocumentPosition(picks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('a week parlay that has started is listed with how it stands, and opens to its legs', () => {
+  const one = tierList(board.books.draftkings.week, 'safe')[0]
+  const marked = { ...one, legs: one.legs.map((l, i) => ({ ...l, live: { have: i ? 2 : 9, state: i ? 'ahead' : 'won', pace: null } })) }
+  const kickoffs = Object.fromEntries(one.legs.map((l) => [l.game_id, '2026-11-08T18:00:00+00:00']))
+  const kept = { week: '2026_09', book: 'draftkings', key: 'safe', first: '2026-11-08T18:00:00+00:00', kickoffs, entry: marked } as unknown as WeekParlay
+  setup('draftkings', { ...live, week: [kept, { ...kept, book: 'fanduel' }, { ...kept, week: '2026_08' }] })
+  const list = screen.getByRole('region', { name: copy.weekStarted })
+  expect(within(list).getAllByRole('group')).toHaveLength(1) // this book, this week
+  expect(list).toHaveTextContent(copy.alive)
+  expect(list).toHaveTextContent(copy.stillNeeded(1, one.legs.length))
 })
 
 test('a book with no week parlay says so and says why', () => {
@@ -47,7 +64,7 @@ test('a book with no week parlay says so and says why', () => {
   const card = screen.getByRole('region', { name: copy.weekCard })
   expect(card).toHaveTextContent(copy.noParlay(copy.books.underdog))
   expect(card).toHaveTextContent(board.books.underdog.week.why!)
-  expect(card).not.toHaveTextContent(copy.weekNotGraded)
+  expect(screen.queryByRole('region', { name: copy.weekStarted })).toBeNull()
 })
 
 test('the games are listed once, on the left, not again here', () => {

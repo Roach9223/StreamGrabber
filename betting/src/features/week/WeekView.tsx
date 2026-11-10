@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import type { Board, BookKey, Game, Leg, LivePayload, RecordPayload } from '@/api/types'
+import type { Board, BookKey, Game, Leg, LivePayload, RecordPayload, WeekParlay } from '@/api/types'
 import { copy } from '@/copy'
 import { allGames, gameState, liveFor, picks } from '@/lib/games'
 import { teamCode } from '@/lib/teams'
 import { cn } from '@/lib/utils'
 import { PickBrief } from '@/features/left/PickBrief'
 import { PickLine } from '@/features/left/PickLines'
-import { NoParlay, slipCount, TierCards } from '@/features/game/ParlaysTab'
+import { LegDots, NoParlay, ParlayCard, ParlayRecord, ParlayState, TierSections } from '@/features/game/ParlaysTab'
+import { TIER_KEYS, gameTag, parlayNow, parlayUnits, slipCount } from '@/lib/parlay'
 
 interface Props { board: Board | undefined; live: LivePayload | undefined; book: BookKey; record: RecordPayload | undefined }
 
@@ -15,8 +16,26 @@ const TONE: Record<string, string> = { ok: 'text-green', warn: 'text-amber', bad
 
 const short = (g: Game) => `${teamCode(g.away)} at ${teamCode(g.home)}`
 
-// The week on the right: the strongest picks still to play, the week's parlays when there are any,
-// and what the method has done in testing. The games themselves are listed on the left.
+// A week parlay whose first leg has kicked off, as one line that opens to the full card.
+function Started({ w, book, record }: { w: WeekParlay; book: BookKey; record: RecordPayload | undefined }) {
+  const now = parlayNow(w.entry)
+  return (
+    <details className="group rounded-md bg-panel">
+      <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-2.5 gap-y-1 px-4 py-2.5 text-sm hover:bg-raised">
+        <span className="font-semibold">{copy.tiers[w.key]}</span>
+        <span className="text-muted">{w.entry.kind}</span>
+        {Object.keys(w.kickoffs).map((g) => <span key={g} className="num rounded-sm bg-raised px-1.5 text-2xs font-medium text-muted group-hover:bg-panel">{gameTag(g)}</span>)}
+        <span className="num text-muted">{copy.pays(w.entry.pays)}</span>
+        <LegDots tier={w.entry} />
+        <ParlayState tier={w.entry} now={now} u={parlayUnits(w.entry, now, record, 'week', undefined, book, w.key)} />
+      </summary>
+      <ParlayCard tier={w.entry} tierKey={w.key} rank={1} kind="week" book={book} record={record} bare />
+    </details>
+  )
+}
+
+// The week on the right: the best parlays of the week by category, the ones already started, the
+// strongest picks still to play, and what the method has done in testing. The games are listed on the left.
 export function WeekView({ board, live, book, record }: Props) {
   const [open, setOpen] = useState<Leg | null>(null)
   const games = allGames(board, live)
@@ -27,12 +46,33 @@ export function WeekView({ board, live, book, record }: Props) {
     .sort((a, b) => b.leg.edge - a.leg.edge)
     .slice(0, TOP)
   const week = board?.books[book]?.week
+  // Kept by the engine as each stood before its first leg kicked off. Newest first, then by category.
+  const started = (live?.week ?? [])
+    .filter((w) => w.book === book && (!board || Number(w.week.split('_')[1]) === board.week))
+    .sort((a, b) => b.first.localeCompare(a.first) || TIER_KEYS.indexOf(a.key) - TIER_KEYS.indexOf(b.key))
   // A test of the pick'em book says nothing about the sportsbooks, and the other way round.
   const track = (board?.track ?? []).filter((t) => (book === 'underdog') === (t.book === 'underdog'))
 
   return (
     <div className="@container flex flex-col gap-6 p-6">
       <h2 className="text-lg font-semibold">{board ? copy.week(board.week) : copy.weekBug}</h2>
+
+      <section aria-label={copy.weekCard} className="flex flex-col gap-4">
+        <h3 className="text-xs font-medium uppercase tracking-wide text-muted">{copy.weekCard}</h3>
+        <ParlayRecord record={record} book={book} kind="week" />
+        {slipCount(week) > 0 && <p className="text-sm text-muted">{copy.parlayRule}</p>}
+        <NoParlay tiers={week} book={book} />
+        <TierSections tiers={week} kind="week" book={book} record={record} tagged />
+      </section>
+
+      {started.length > 0 && (
+        <section aria-label={copy.weekStarted} className="flex flex-col gap-2">
+          <h3 className="flex items-baseline gap-3 text-xs font-medium uppercase tracking-wide text-muted">
+            {copy.weekStarted}<span className="normal-case tracking-normal text-dim">{copy.weekStartedNote}</span><span className="num ml-auto">{started.length}</span>
+          </h3>
+          {started.map((w, i) => <Started key={`${w.key}-${w.first}-${i}`} w={w} book={book} record={record} />)}
+        </section>
+      )}
 
       <section aria-label={copy.bestPicks} className="flex flex-col gap-2">
         <h3 className="flex items-baseline text-xs font-medium uppercase tracking-wide text-muted">
@@ -50,15 +90,6 @@ export function WeekView({ board, live, book, record }: Props) {
           </ul>
         )}
       </section>
-
-      {(slipCount(week) > 0 || week?.why) && (
-        <section aria-label={copy.weekCard} className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium uppercase tracking-wide text-muted">{copy.weekCard}</h3>
-          <NoParlay tiers={week} book={book} />
-          <TierCards tiers={week} book={book} record={record} />
-          {slipCount(week) > 0 && <p className="text-xs text-dim">{copy.weekNotGraded}</p>}
-        </section>
-      )}
 
       {track.length > 0 && (
         <section aria-label={copy.trackRecord} className="flex flex-col gap-2">

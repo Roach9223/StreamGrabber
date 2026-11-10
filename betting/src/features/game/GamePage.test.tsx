@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { Board, Game, Line, LiveGame, LivePayload, RecordPayload } from '@/api/types'
+import type { Board, Game, Line, LiveGame, LivePayload, RecordPayload, Tiers } from '@/api/types'
 import { copy } from '@/copy'
-import { tierRecord } from '@/lib/parlay'
+import { tierList } from '@/lib/parlay'
 import { useStore, type Tab } from '@/store'
 import { BOARD, LIVE, RECORD } from '@/test/fixtures'
 import { GamePage } from './GamePage'
@@ -156,16 +156,39 @@ test('Game: one table of markets with fair and book prices, and the simulation a
   expect(sim).toHaveTextContent(copy.winWord('CHI', '70.2%'))
 })
 
-test('Parlays before kickoff: each tier with its legs, price and how the tier has done this season', () => {
+test('Parlays before kickoff: each category with its definition, its legs and price, and the season tiles on top', () => {
   setup(tbChi, 'parlays')
   const safe = screen.getByRole('region', { name: copy.tiers.safe })
   expect(safe).toHaveTextContent('2-leg stack')
   expect(safe).toHaveTextContent(copy.pays('+219'))
   expect(safe).toHaveTextContent(copy.toHit('32.6%'))
   expect(safe).toHaveTextContent('Colston Loveland')
-  const season = tierRecord(record, 'draftkings', 'safe')!
-  expect(safe).toHaveTextContent(copy.tierSoFar(season.won, season.lost))
-  expect(screen.getByRole('region', { name: copy.parlaySeason(copy.books.draftkings) })).toBeInTheDocument()
+  expect(safe).not.toHaveTextContent(copy.tierDef.safe) // saved under the earlier rules, so today's definition is left off
+  expect(screen.getByText(copy.oldRules)).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: copy.tiers.payout })).toBeNull()
+  const season = screen.getByRole('region', { name: copy.parlaySeason(copy.books.draftkings) })
+  expect(within(season).getAllByRole('listitem')).toHaveLength(4)
+  expect(within(season).getByText(copy.tiers.payout).closest('li')).toHaveTextContent('0 - 0') // nothing graded yet
+  expect(screen.getByText(copy.parlayRule)).toBeInTheDocument()
+})
+
+test('a category holds up to three parlays, best first, and an empty one says why', () => {
+  const one = tierList(tbChi.books.draftkings.tiers, 'safe')[0]
+  const tiers: Tiers = {
+    safe: [one, { ...one, pays: '+205' }, { ...one, pays: '+190' }], value: [], aggressive: [], payout: [{ ...one, kind: '4-leg stack' }], why: null,
+    empty: { value: 'No 2 to 3 leg parlay here hits between 1 in 6 and 1 in 3.' },
+  }
+  setup({ ...tbChi, books: { ...tbChi.books, draftkings: { ...tbChi.books.draftkings, tiers } } }, 'parlays')
+  expect(screen.getByRole('tab', { name: `${copy.tabs.parlays} 4` })).toBeInTheDocument()
+  const safe = screen.getByRole('region', { name: copy.tiers.safe })
+  expect(safe).toHaveTextContent(copy.tierDef.safe)
+  expect(screen.queryByText(copy.oldRules)).toBeNull()
+  const cards = within(safe).getAllByRole('region')
+  expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual([1, 2, 3].map((n) => copy.tierN(copy.tiers.safe, n)))
+  expect(cards[1]).toHaveTextContent(copy.pays('+205'))
+  expect(screen.getByRole('region', { name: copy.tiers.value })).toHaveTextContent(tiers.empty!.value!)
+  expect(screen.getByRole('region', { name: copy.tiers.aggressive })).toHaveTextContent(copy.noneInTier)
+  expect(screen.getByRole('region', { name: copy.tiers.payout })).toHaveTextContent('4-leg stack')
 })
 
 test('a finished game opens on how every book finished, and its parlays say won or lost and by how much', () => {
@@ -207,7 +230,7 @@ test('a dead parlay names the leg that missed', () => {
   setup(ari, 'parlays', ari)
   const value = screen.getByRole('region', { name: copy.tiers.value })
   expect(value).toHaveTextContent(copy.dead)
-  const killer = ari.books.draftkings.tiers.value!.legs.find((l) => l.live?.state === 'lost')!
+  const killer = tierList(ari.books.draftkings.tiers, 'value')[0].legs.find((l) => l.live?.state === 'lost')!
   expect(value).toHaveTextContent(new RegExp(`${killer.player} (went over|fell short)`))
 })
 

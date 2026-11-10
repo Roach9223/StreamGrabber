@@ -17,7 +17,7 @@ import { sideWord, statWord } from '@/lib/words'
 
 interface Props { record: RecordPayload | undefined; book: BookKey }
 
-const KINDS = ['prop', 'stack'] as const
+const KINDS = ['prop', 'stack', 'week'] as const
 const GROUPS = ['book', 'stat', 'side', 'by', 'tier'] as const
 
 const pct = (v: number | null | undefined, d = 1) => (v == null ? '' : `${(v * 100).toFixed(d)}%`)

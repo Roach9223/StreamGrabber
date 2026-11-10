@@ -1,7 +1,18 @@
-import type { Leg, RecordPayload, Summary, Tier } from '@/api/types'
+import type { Leg, RecordPayload, RecordRow, Summary, Tier, TierKey, Tiers } from '@/api/types'
 
-export type TierKey = 'safe' | 'value' | 'aggressive'
-export const TIER_KEYS: TierKey[] = ['safe', 'value', 'aggressive']
+export type { TierKey }
+export const TIER_KEYS: TierKey[] = ['safe', 'value', 'aggressive', 'payout']
+
+// A category's parlays, best first. A game saved before Nov 9, 2026 holds one entry or null.
+export function tierList(tiers: Tiers | undefined, key: TierKey): Tier[] {
+  const got = tiers?.[key]
+  return !got ? [] : Array.isArray(got) ? got : [got]
+}
+
+export const slipCount = (t: Tiers | undefined) => TIER_KEYS.reduce((n, k) => n + tierList(t, k).length, 0)
+
+// "2026_09_BUF_MIN" reads "BUF at MIN".
+export const gameTag = (gameId: string) => gameId.split('_').slice(2).join(' at ')
 
 // Where a parlay stands from its legs alone: won when every leg is in, lost once the game is over
 // with a leg missed, dead when a leg has missed and others still play, alive while none has.
@@ -28,14 +39,21 @@ export function missBy(leg: Leg): { over: boolean; by: number } | null {
   return { over, by }
 }
 
-// Units on one unit staked: the ledger's number when the game is graded there, else from the payout.
-export function parlayUnits(tier: Tier, now: ParlayNow, record: RecordPayload | undefined, gameId: string, book: string, key: TierKey) {
-  const row = record?.rows.find((r) => r.kind === 'stack' && r.game_id === gameId && r.book === book && r.tier === key)
+// A same-game parlay is graded with its game, a week parlay with its week.
+export type ParlayKind = 'stack' | 'week'
+
+// A category holds up to three parlays, so the record row is found by its legs.
+const sameLegs = (r: RecordRow, tier: Tier) =>
+  !r.picks || (r.picks.length === tier.legs.length && r.picks.every((p, i) => p.label === tier.legs[i].label && p.player === tier.legs[i].player))
+
+// Units on one unit staked: the ledger's number when the parlay is graded there, else from the payout.
+export function parlayUnits(tier: Tier, now: ParlayNow, record: RecordPayload | undefined, kind: ParlayKind, gameId: string | undefined, book: string, key: TierKey) {
+  const row = record?.rows.find((r) => r.kind === kind && r.book === book && r.tier === key && (kind === 'week' || r.game_id === gameId) && sameLegs(r, tier))
   if (row?.units != null) return row.units
   if (now.state === 'won') return tier.top - 1
-  if (now.state === 'lost') return -1
+  if (now.state === 'lost') return (tier.mults?.[now.lost] ?? 0) - 1 // a flex entry still pays with a miss
   return null
 }
 
-export const tierRecord = (record: RecordPayload | undefined, book: string, key: TierKey): Summary | undefined =>
-  record?.summary.find((s) => s.kind === 'stack' && s.by === 'tier' && s.book === book && s.key === key)
+export const tierRecord = (record: RecordPayload | undefined, book: string, key: TierKey, kind: ParlayKind = 'stack'): Summary | undefined =>
+  record?.summary.find((s) => s.kind === kind && s.by === 'tier' && s.book === book && s.key === key)

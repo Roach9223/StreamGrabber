@@ -45,6 +45,12 @@ function Shell() {
   // A Bet button on the shell's board names a game; show it whatever view was open.
   useEffect(() => listenShell((id) => set({ view: 'game', gameId: id })), [set])
 
+  // A new game or view starts at its top, not where the last one was scrolled to.
+  const showing = view === 'game' ? `game:${selectedId}` : view
+  useEffect(() => {
+    for (const el of document.querySelectorAll('main, main section[aria-label="Game"]')) el.scrollTo?.({ top: 0 })
+  }, [showing])
+
   const onRefresh = () =>
     refresh.mutate('next', {
       onSuccess: () => toast.success(copy.refreshed),
@@ -82,7 +88,7 @@ function Shell() {
                 <LeftColumn game={selected} live={lv} book={book} record={record.data} games={games} allLive={shown} week={week} />
               </Pane>
               <Pane label="Game" className="@min-[1100px]:h-full @min-[1100px]:overflow-y-auto">
-                <Slide id={view === 'game' ? `game:${selectedId}` : view} dir={dir}>
+                <Slide id={showing} dir={dir}>
                   {view === 'week' ? (
                     <WeekView board={board.data} live={shown} book={book} record={record.data} />
                   ) : view === 'record' ? (
