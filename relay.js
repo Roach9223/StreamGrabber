@@ -83,8 +83,12 @@ function extendWindow(text, url, s) {
 
   s.windows = s.windows || new Map();
   let w = s.windows.get(url);
+  // A host that lists more than WINDOW starts before our first block on every
+  // fetch; that is overlap, not a reset. The blocks we hold keep the URL they
+  // were first seen with: some hosts sign each URL fresh per fetch, and an
+  // Apple TV ends playback (-12312) when a sequence number changes its URL.
   const last = w && w.blocks[w.blocks.length - 1].seq;
-  if (!w || seq > last + 1 || seq < w.blocks[0].seq) w = { blocks: [] };
+  if (!w || seq > last + 1 || blocks[blocks.length - 1].seq < w.blocks[0].seq) w = { blocks: [] };
   for (const b of blocks) if (!w.blocks.length || b.seq > w.blocks[w.blocks.length - 1].seq) w.blocks.push(b);
   while (w.blocks.length > WINDOW) {
     const gone = w.blocks.shift();
@@ -93,12 +97,14 @@ function extendWindow(text, url, s) {
   }
   s.windows.set(url, w);
 
-  // Discontinuities the host already counted that we still show.
+  // Discontinuities the host already counted that we still show, less the
+  // ones on segments the host still lists and we have dropped.
   let before = 0;
   for (const b of w.blocks) {
     if (b.seq < seq) before += b.tags.filter((t) => DISC_RE.test(t)).length;
     else if (b.seq === seq && b.tags.some((t) => DISC_RE.test(t)) && !blocks[0].tags.some((t) => DISC_RE.test(t))) before++;
   }
+  for (const b of blocks) if (b.seq < w.blocks[0].seq) before -= b.tags.filter((t) => DISC_RE.test(t)).length;
   const out = header.map((h) => {
     if (/^#EXT-X-MEDIA-SEQUENCE:/i.test(h)) return `#EXT-X-MEDIA-SEQUENCE:${w.blocks[0].seq}`;
     if (/^#EXT-X-DISCONTINUITY-SEQUENCE:/i.test(h)) return `#EXT-X-DISCONTINUITY-SEQUENCE:${dseq - before}`;

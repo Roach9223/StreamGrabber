@@ -102,6 +102,31 @@ const seqOf = (text) => Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(text)[1]);
   assert.deepEqual(uris(b), ['a.ts', 'b.ts', 'c.ts', 'd.ts']);
 }
 {
+  // A host that lists more than the window and signs every URL fresh on each
+  // fetch. An Apple TV ends the cast (-12312) when a sequence number changes URL.
+  const s = { allowed: new Set() };
+  const url = 'https://host.example/live/p.m3u8';
+  const signed = (seq, fetchNo) => mediaList(seq, Array.from({ length: 16 }, (_, i) => `${seq + i}.ts?st=${fetchNo}&f=`));
+  const bySeq = (text) => new Map(uris(text).map((u, i) => [seqOf(text) + i, u]));
+  const one = bySeq(extendWindow(signed(100, 1), url, s));
+  const two = bySeq(extendWindow(signed(102, 2), url, s));
+  assert.equal(two.size, 12, 'still capped at 12');
+  assert.equal(Math.max(...two.keys()), 117, 'newest segment served');
+  for (const [seq, u] of two) if (one.has(seq)) assert.equal(u, one.get(seq), `segment ${seq} keeps its first URL`);
+  assert.ok([...two.keys()].some((k) => one.has(k)), 'the two playlists overlap');
+}
+{
+  // Segments the host still lists but the window has dropped take their
+  // discontinuities with them into the counter.
+  const s = { allowed: new Set() };
+  const url = 'https://host.example/live/p.m3u8';
+  const names = Array.from({ length: 16 }, (_, i) => `n${i}`);
+  const text = mediaList(0, names, ['#EXT-X-DISCONTINUITY-SEQUENCE:7']).replace('#EXTINF:4.0,\nn2.ts', '#EXT-X-DISCONTINUITY\n#EXTINF:4.0,\nn2.ts');
+  const out = extendWindow(text, url, s);
+  assert.equal(seqOf(out), 4);
+  assert.ok(out.includes('#EXT-X-DISCONTINUITY-SEQUENCE:8'), 'a discontinuity cut off the front is counted');
+}
+{
   const s = { allowed: new Set() };
   const vod = mediaList(0, ['a', 'b']) + '#EXT-X-ENDLIST\n';
   assert.equal(extendWindow(vod, 'https://host.example/v.m3u8', s), vod, 'VOD playlists untouched');
