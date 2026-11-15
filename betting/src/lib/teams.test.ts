@@ -1,4 +1,4 @@
-import { TEAMS, teamCode, teamColor, nick, contrast } from './teams'
+import { TEAMS, teamCode, teamColor, nick, contrast, luminance } from './teams'
 
 test('all 32 teams are known by full name', () => {
   expect(Object.keys(TEAMS).length).toBe(32)
@@ -18,9 +18,10 @@ test('nick is the last word of the team name', () => {
   expect(nick('XYZ')).toBe('XYZ')
 })
 
-test('every team color carries a text color that reads at 3:1 or better', () => {
+test('every team color carries a text color that reads at 4.5:1 or better and shows on the dark page', () => {
   for (const code of Object.keys(TEAMS).map((n) => TEAMS[n].code)) {
     const { bg, fg } = teamColor(code)
-    expect(contrast(bg, fg)).toBeGreaterThanOrEqual(3)
+    expect(contrast(bg, fg), code).toBeGreaterThanOrEqual(4.5)
+    expect(luminance(bg), code).toBeGreaterThanOrEqual(0.06)
   }
 })

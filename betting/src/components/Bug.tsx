@@ -69,12 +69,13 @@ export function Bug({ game, live, state, count, selected, tabIndex, onSelect, no
         <TeamBlock code={away} score={scores ? live.live.away.score : undefined} edge="top" />
         <TeamBlock code={home} score={scores ? live.live.home.score : undefined} edge="bottom" />
       </span>
-      <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex min-w-0 flex-col gap-0.5">
         <span className="num flex items-center gap-1.5 truncate text-sm font-semibold">
           {state === 'live' && <span className="live-dot" aria-hidden />}
           {stateLine(game, live, state, now)}
         </span>
-        <span className="truncate text-xs text-muted">{count}</span>
+        {/* "2 picks, final call 12:35 PM" is wider than the bug, so each part takes its own line. */}
+        {count.split(', ').map((part) => <span key={part} className="truncate text-xs leading-tight text-muted">{part}</span>)}
       </span>
     </button>
   )

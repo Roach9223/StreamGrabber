@@ -118,6 +118,9 @@ test('the Week bug opens the week view and the record strip opens the record', a
   expect(await screen.findByRole('region', { name: copy.bestPicks })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: copy.record }))
   expect(await screen.findByRole('heading', { name: copy.record })).toBeInTheDocument()
+  // The record is not the week: the Week bug gives up its ring and the record strip takes it.
+  expect(screen.getByRole('tab', { name: copy.weekBug })).toHaveAttribute('aria-selected', 'false')
+  expect(screen.getByRole('button', { name: copy.record })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('region', { name: copy.kinds.prop })).toBeInTheDocument()
 })
 

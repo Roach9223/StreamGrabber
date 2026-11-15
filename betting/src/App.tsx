@@ -59,6 +59,8 @@ function Shell() {
 
   const week = health.data?.up ? health.data.week : board.data?.week
   const selected = games.find((g) => g.game_id === selectedId)
+  // The engine pulls lines again at each game's final call; the next one still to come.
+  const nextPull = games.map((g) => g.final_call_at).filter((t): t is string => !!t && new Date(t).getTime() > Date.now()).sort()[0]
   const lv = selected ? liveFor(shown, selected.game_id) : undefined
 
   return (
@@ -66,6 +68,8 @@ function Shell() {
       <Header
         week={week}
         linesPulled={board.data?.window?.lines_pulled}
+        nextPull={nextPull}
+        credits={health.data?.up ? health.data.credits_left : undefined}
         stale={stale}
         refreshing={refresh.isPending}
         onRefresh={onRefresh}

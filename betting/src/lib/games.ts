@@ -1,10 +1,22 @@
-import type { Board, BookKey, Game, Leg, LiveGame, LivePayload } from '@/api/types'
+import type { Board, BookKey, Game, Leg, LegLive, LiveGame, LivePayload, Side } from '@/api/types'
 import { fmtClock } from './format'
 
 export type GameState = 'pre' | 'live' | 'final'
 
 // The engine lists every leg it looked at; a pick is one with an edge left at the price.
 export const picks = (legs: Leg[]) => legs.filter((l) => l.edge > 0).sort((a, b) => b.edge - a.edge)
+
+// How far a counted stat is from deciding the pick, in whole units: what an over still needs,
+// or what an under can give up and still win. Null once it is past the line.
+export function liveGap(side: Side, line: number, have: number): { needs: number } | { spare: number } | null {
+  if (side === 'over') return have > line ? null : { needs: Math.floor(line - have) + 1 }
+  return have >= line ? null : { spare: Math.ceil(line - have) - 1 }
+}
+
+// Pace is the count over the share of the game played, so early on one catch reads as a record day.
+// The share played is the count over the pace; pace is shown from the end of the first quarter.
+export const paceReady = (lv: LegLive | undefined) =>
+  !!lv && lv.pace != null && lv.have != null && lv.pace > 0 && lv.have / lv.pace >= 0.25
 
 const FOUR_HOURS = 4 * 60 * 60 * 1000
 

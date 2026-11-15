@@ -30,7 +30,10 @@ export function BugRow({ games, live, book, selectedId }: Props) {
   const set = useStore((s) => s.set)
   const rowRef = useRef<HTMLDivElement>(null)
   const focusNext = useRef<string | null>(null)
-  const weekSelected = view !== 'game'
+  // The record is opened from the left column and is not a stop on this strip: nothing is ringed
+  // for it, and the Week bug keeps the strip's one tab stop.
+  const weekSelected = view === 'week'
+  const offGame = view !== 'game'
 
   const withState = games.map((g) => ({ g, lv: liveFor(live, g.game_id), state: gameState(g, liveFor(live, g.game_id)) }))
   const on = withState.filter((x) => x.state === 'live')
@@ -38,7 +41,7 @@ export function BugRow({ games, live, book, selectedId }: Props) {
   const done = withState.filter((x) => x.state === 'final')
 
   const ids = ['week', ...[...on, ...next, ...done].map((x) => x.g.game_id)]
-  const current = weekSelected ? 0 : Math.max(0, ids.indexOf(selectedId ?? ''))
+  const current = offGame ? 0 : Math.max(0, ids.indexOf(selectedId ?? ''))
   const pick = (i: number) => {
     const at = Math.min(ids.length - 1, Math.max(0, i))
     const id = ids[at]
@@ -83,7 +86,7 @@ export function BugRow({ games, live, book, selectedId }: Props) {
   }, [selectedId, games.length])
 
   const bug = ({ g, lv, state }: (typeof withState)[number]) => {
-    const selected = !weekSelected && g.game_id === selectedId
+    const selected = !offGame && g.game_id === selectedId
     return (
       <Bug key={g.game_id} game={g} live={lv} state={state} count={bugCount(g, book, lv)} selected={selected}
         tabIndex={selected ? 0 : -1} onSelect={() => pick(ids.indexOf(g.game_id))} />
@@ -99,7 +102,7 @@ export function BugRow({ games, live, book, selectedId }: Props) {
             role="tab"
             aria-selected={weekSelected}
             aria-label={copy.weekBug}
-            tabIndex={weekSelected ? 0 : -1}
+            tabIndex={offGame ? 0 : -1}
             data-game="week"
             onClick={() => pick(0)}
             className={cn(
@@ -117,7 +120,7 @@ export function BugRow({ games, live, book, selectedId }: Props) {
           <Group label={copy.groupDone}>
             <div role="presentation" className="grid grid-flow-col grid-rows-2 gap-1.5">
               {done.map(({ g, lv }) => {
-                const selected = !weekSelected && g.game_id === selectedId
+                const selected = !offGame && g.game_id === selectedId
                 return (
                   <FinalChip key={g.game_id} game={g} live={lv} record={lv?.books[book]?.record} selected={selected}
                     tabIndex={selected ? 0 : -1} onSelect={() => pick(ids.indexOf(g.game_id))} />

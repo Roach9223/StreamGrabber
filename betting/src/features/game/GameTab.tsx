@@ -32,10 +32,14 @@ export function SimBox({ sim, game }: { sim: Sim; game: Game }) {
 export function GameTab({ game, book }: { game: Game; book: BookKey }) {
   const markets = game.lines?.markets ?? []
   const graded = markets.some((m) => m.sides.some((s) => s.live))
+  // A book with no price on any of these gets one line saying so, not a column of "not offered".
+  const offered = markets.some((m) => m.sides.some((s) => s.offers.some((o) => o.book === book)))
   return (
     <div className="grid grid-cols-1 items-start gap-4 @min-[1700px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
       {game.lines?.sim && <SimBox sim={game.lines.sim} game={game} />}
       {markets.length > 0 && (
+        <div className="flex flex-col gap-2">
+        {!offered && <p className="px-2 text-sm text-muted">{copy.noMarketsAt(copy.books[book])}</p>}
         <table aria-label={copy.markets} className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-muted">
@@ -43,8 +47,8 @@ export function GameTab({ game, book }: { game: Game; book: BookKey }) {
               <th className="px-2 py-1.5 font-normal">{copy.side}</th>
               <th className="px-2 py-1.5 text-right font-normal">{copy.fairChance}</th>
               <th className="px-2 py-1.5 text-right font-normal">{copy.fairPrice}</th>
-              <th className="px-2 py-1.5 text-right font-normal">{copy.books[book]}</th>
-              <th className="px-2 py-1.5 text-right font-normal">{copy.edgeHead}</th>
+              {offered && <th className="px-2 py-1.5 text-right font-normal">{copy.books[book]}</th>}
+              {offered && <th className="px-2 py-1.5 text-right font-normal">{copy.edgeHead}</th>}
               {graded && <th className="px-2 py-1.5 text-right font-normal">{copy.result}</th>}
             </tr>
           </thead>
@@ -63,8 +67,8 @@ export function GameTab({ game, book }: { game: Game; book: BookKey }) {
                     <td className={cn('px-2 py-1.5', offer?.pick && 'font-semibold text-teal')}>{s.label}</td>
                     <td className="num px-2 py-1.5 text-right">{fmtChance(s.fair_p)}</td>
                     <td className="num px-2 py-1.5 text-right">{fmtPrice(s.fair)}</td>
-                    <td className="num px-2 py-1.5 text-right">{offer ? fmtPrice(offer.price) : <span className="text-dim">{copy.notOffered}</span>}</td>
-                    <td className={cn('num px-2 py-1.5 text-right', offer && offer.edge > 0 ? 'text-teal' : 'text-dim')}>{offer ? fmtEdge(offer.edge) : ''}</td>
+                    {offered && <td className="num px-2 py-1.5 text-right">{offer ? fmtPrice(offer.price) : <span className="text-dim">{copy.notOffered}</span>}</td>}
+                    {offered && <td className={cn('num px-2 py-1.5 text-right', offer && offer.edge > 0 ? 'text-teal' : 'text-dim')}>{offer ? fmtEdge(offer.edge) : ''}</td>}
                     {graded && <td className={cn('px-2 py-1.5 text-right', stateTone(s.live?.state))}>{s.live ? stateWord(s.live.state) : ''}</td>}
                   </tr>
                 )
@@ -72,6 +76,7 @@ export function GameTab({ game, book }: { game: Game; book: BookKey }) {
             )}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   )

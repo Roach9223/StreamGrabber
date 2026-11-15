@@ -5,6 +5,8 @@ export const copy = {
 
   week: (n: number) => `Week ${n}`,
   linesAge: (age: string) => `Lines ${age}`,
+  nextPull: (when: string) => `next pull ${when}`,
+  credits: (n: number) => `${n} credits left`,
   books: { underdog: 'Underdog', draftkings: 'DraftKings', fanduel: 'FanDuel' } as const,
   refresh: 'Refresh lines',
   refreshing: 'Pulling lines',
@@ -35,6 +37,11 @@ export const copy = {
   why: 'Why',
   whyNot: 'Why not',
   otherSide: 'The other side',
+  // The projection is an average. A few big games pull it above what a usual game brings.
+  avgSkew: (avg: string, line: number, side: string, p: string) =>
+    `Our average of ${avg} sits on the other side of ${line}. An average is pulled up by the few big games; the usual game lands lower, and the model has ${side} at ${p}.`,
+  avgMarket: (avg: string, line: number) =>
+    `Our average of ${avg} sits on the other side of ${line}. This pick comes from the market's price, not from the projection.`,
   marketVsModel: 'Market and model',
   marketSays: (p: string) => `The market says ${p}`,
   modelSays: (p: string) => `the model says ${p}`,
@@ -43,6 +50,8 @@ export const copy = {
   stake: (s: number) => `Stake ${(s * 100).toFixed(1)}% of the roll`,
 
   pace: 'pace',
+  needs: (n: number) => `needs ${n} more`,
+  spare: (n: number) => `${n} to spare`,
   situation: 'Situation',
   hasBall: (team: string) => `${team} have the ball`,
   behindStream: 'Shown 20 s behind the stream',
@@ -77,6 +86,7 @@ export const copy = {
   winRate: 'win rate',
   boardSaid: (p: string) => `board said ${p}`,
   units: 'units',
+  noUnits: 'No units here: these picks have no price of their own at this book.',
   atClose: 'at the close',
   beatCloseHead: 'beat the close',
   bestPicks: 'Best picks still to play',
@@ -109,8 +119,8 @@ export const copy = {
   now: 'now',
   finalStat: 'final',
   lineAt: (n: number) => `line ${n}`,
-  weProject: 'we project',
-  weProjected: 'we projected',
+  weProject: 'our average',
+  weProjected: 'our average was',
   wonN: (n: number) => `${n} won`,
   lostN: (n: number) => `${n} lost`,
   noneN: (n: number) => `${n} did not play`,
@@ -144,7 +154,7 @@ export const copy = {
   edgesOnly: 'Edges only',
   notAPick: 'not a pick',
   noEdges: 'No line here carries an edge.',
-  proj: 'proj',
+  proj: 'avg',
 
   // Game markets.
   market: 'Market',
@@ -154,6 +164,7 @@ export const copy = {
   edgeHead: 'Edge',
   result: 'Result',
   notOffered: 'not offered',
+  noMarketsAt: (book: string) => `${book} does not offer these markets. The fair chance and fair price still stand.`,
   booksN: (n: number) => `${n} books`,
   simTitle: 'Our simulation',
   winWord: (team: string, p: string) => `${team} win ${p}`,

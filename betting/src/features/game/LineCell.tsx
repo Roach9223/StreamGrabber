@@ -1,7 +1,7 @@
 import type { BookKey, Line, Side } from '@/api/types'
 import { Roll, useFlash } from '@/components/motion'
 import { copy } from '@/copy'
-import { Meter, stateTone } from '@/features/left/PickLines'
+import { GapNote, Meter, stateTone } from '@/features/left/PickLines'
 import { fmtChance, fmtLine, fmtPrice } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { sideWord, statShort, statWord, stateWord } from '@/lib/words'
@@ -53,7 +53,7 @@ export function LineCell({ line, book, final }: { line: Line; book: BookKey; fin
             <span><Roll value={lv.have} className="text-sm font-semibold text-ink" /> <span className="text-muted">{final ? copy.finalStat : copy.now}</span></span>
             {done
               ? <span className={stateTone(lv.state)}>{stateWord(lv.state)}</span>
-              : lv.pace != null && <span className="text-muted">{copy.pace} {fmtLine(lv.pace, 1)}</span>}
+              : <GapNote side={line.side} line={line.line} lv={lv} className="text-right" />}
           </div>
           <Meter have={lv.have} line={line.line} state={lv.state} />
         </div>

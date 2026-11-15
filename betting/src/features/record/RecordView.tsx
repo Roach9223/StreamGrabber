@@ -81,16 +81,20 @@ function Ledger({ rows, book }: { rows: Summary[]; book: BookKey }) {
     ],
     [],
   )
+  // A book that takes entries has no price on a single pick, so no units: say it once, not in a blank column.
+  const hasUnits = data.some((s) => s.units != null)
   const table = useReactTable({
     data,
     columns,
-    state: { sorting },
+    state: { sorting, columnVisibility: { units: hasUnits } },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     sortDescFirst: true,
   })
   return (
+    <>
+    {!hasUnits && <p className="text-sm text-muted">{copy.noUnits}</p>}
     <div className="overflow-x-auto rounded-md border border-line">
       <Table>
         <TableHeader>
@@ -137,6 +141,7 @@ function Ledger({ rows, book }: { rows: Summary[]; book: BookKey }) {
         </TableBody>
       </Table>
     </div>
+    </>
   )
 }
 
