@@ -18,13 +18,16 @@ const FETCH_TIMEOUT = 15000;
 const MAX_ALLOWED = 4000;     // URLs remembered per session; live playlists keep adding segments
 const IDLE_MS = 30000;        // a session counts as playing for this long after its last fetch
 const RETRY_MS = 1000;        // wait between tries when a segment is not on the CDN yet
+const RENEW_MS = 180000;      // a signed manifest link is renewed this long before it expires
+const RENEW_RETRY_MS = 30000; // a failed renewal waits this long before the next try
 const WINDOW = 12;            // segments served per live playlist; hosts often list only four
 
 const sessions = new Map();   // id -> { m3u8, referer, allowed: Set<string>, lastHit }
 
-function create(m3u8, referer) {
+// renew, when given, resolves to a fresh { m3u8, referer } for the same stream.
+function create(m3u8, referer, renew) {
   const id = crypto.randomBytes(6).toString('base64url');
-  const s = { m3u8, referer: referer || '', allowed: new Set([m3u8]), lastHit: 0 };
+  const s = { m3u8, referer: referer || '', allowed: new Set([m3u8]), lastHit: 0, renew: renew || null };
   sessions.set(id, s);
   return id;
 }
@@ -51,6 +54,34 @@ function allow(s, url) {
   if (s.allowed.has(url)) return;
   if (s.allowed.size >= MAX_ALLOWED) s.allowed.delete(s.allowed.values().next().value);
   s.allowed.add(url);
+}
+
+// Some hosts sign the manifest link with an expiry (e=<unix seconds>, half an
+// hour on one) and answer 403 once it passes. The session then asks for a
+// fresh link and carries on under the same id, so the player never knows.
+function expiresAt(u) {
+  try {
+    for (const [k, v] of new URL(u).searchParams) if (/^(e|exp|expires)$/i.test(k) && /^\d{10}$/.test(v)) return Number(v) * 1000;
+  } catch { /* not a URL */ }
+  return 0;
+}
+
+// One renewal at a time per session. Resolves true when the link changed.
+function renewLink(s) {
+  if (!s.renew) return null;
+  if (s.renewing) return s.renewing;
+  if (Date.now() - (s.renewTried || 0) < RENEW_RETRY_MS) return null;
+  s.renewTried = Date.now();
+  s.renewing = Promise.resolve().then(() => s.renew()).then((r) => {
+    if (!r || !r.m3u8) return false;
+    s.m3u8 = r.m3u8;
+    s.referer = r.referer || s.referer;
+    allow(s, r.m3u8);
+    console.log('[relay] manifest link renewed');
+    return true;
+  }).catch((e) => { console.error('[relay] could not renew the manifest link:', e.message); return false; })
+    .finally(() => { s.renewing = null; });
+  return s.renewing;
 }
 
 // Tags that describe the whole playlist; everything else before a URI belongs
@@ -223,11 +254,13 @@ async function handle(req, res, pathname) {
   if (!s) { send(res, 404, { 'Content-Type': 'text/plain' }, 'This relay session is gone. Press Stream again.'); return true; }
   s.lastHit = Date.now();
   const isPlaylist = !!m[2] || m[3] === 'm';
-  const url = m[2] ? s.m3u8 : dec(m[4]);
+  let url = m[2] ? s.m3u8 : dec(m[4]);
   if (!s.allowed.has(url)) { send(res, 403, { 'Content-Type': 'text/plain' }, 'Not a URL from this stream.'); return true; }
+  // Close to its expiry the link is renewed in the background; the old one serves until then.
+  if (m[2]) { const exp = expiresAt(url); if (exp && exp - Date.now() < RENEW_MS) renewLink(s); }
 
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
+  let ctrl = new AbortController();
+  let timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
   let up;
   try {
     // A segment the playlist already lists can take a moment to land on the
@@ -236,6 +269,17 @@ async function handle(req, res, pathname) {
       up = await fetch(url, { headers: headersFor(s), signal: ctrl.signal, redirect: 'follow' });
       if (up.status !== 404 || isPlaylist || attempt >= 3) break;
       await new Promise((r) => setTimeout(r, RETRY_MS));
+    }
+    // The host refused the manifest link: renew it and ask once more.
+    if (m[2] && (up.status === 403 || up.status === 401 || up.status === 410)) {
+      clearTimeout(timer);
+      const renewing = renewLink(s);
+      if (renewing && await renewing) {
+        url = s.m3u8;
+        ctrl = new AbortController();
+        timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
+        up = await fetch(url, { headers: headersFor(s), signal: ctrl.signal, redirect: 'follow' });
+      }
     }
   } catch (e) {
     clearTimeout(timer);

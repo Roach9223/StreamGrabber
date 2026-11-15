@@ -118,6 +118,23 @@ function buildMpvArgs(playUrl) {
 function buildCommandLine(mpvPath, playUrl) {
   return ['&', psQuote(mpvPath), ...buildMpvArgs(playUrl).map((x) => (x.startsWith('--') && !x.includes(' ') ? x : psQuote(x)))].join(' ');
 }
+// A stream converted from a match page can get a fresh manifest link from that
+// page. The relay asks for one when a signed link nears its expiry.
+function renewFrom(m3u8) {
+  const cfg = loadConfig();
+  const hit = [cfg.last, ...(cfg.history || [])].find((h) => h && h.m3u8 === m3u8 && h.pageUrl);
+  if (!hit) return null;
+  return async () => {
+    if (busy) throw new Error('a conversion is already running');
+    busy = true;
+    try {
+      const r = await resolve(hit.pageUrl, () => {});
+      return { m3u8: r.m3u8, referer: r.referer };
+    } finally {
+      busy = false;
+    }
+  };
+}
 function relayUrl(id) {
   return `http://127.0.0.1:${server.address().port}${relay.pathFor(id)}`;
 }
@@ -298,7 +315,7 @@ async function handle(req, res) {
     const cfg = loadConfig();
     const mpv = findMpv(cfg);
     if (!mpv.found) return json(res, 400, { error: 'mpv was not found. Install it (winget install mpv) or set the path to mpv.exe below.', code: 'NO_MPV' });
-    const playUrl = relayUrl(relay.create(m3u8, referer || ''));
+    const playUrl = relayUrl(relay.create(m3u8, referer || '', renewFrom(m3u8)));
     const mpvArgs = buildMpvArgs(playUrl);
     const command = buildCommandLine(mpv.path, playUrl);
     try {
@@ -318,7 +335,7 @@ async function handle(req, res) {
   if (req.method === 'POST' && p === '/api/relay') {
     const { m3u8, referer } = await readBody(req);
     if (!m3u8 || !/^https?:\/\//i.test(m3u8)) return json(res, 400, { error: 'Paste or convert a stream URL first.' });
-    return json(res, 200, { url: relayUrl(relay.create(m3u8, referer || '')) });
+    return json(res, 200, { url: relayUrl(relay.create(m3u8, referer || '', renewFrom(m3u8))) });
   }
 
   if (req.method === 'POST' && p === '/api/command') {
@@ -393,7 +410,7 @@ async function handle(req, res) {
     if (!creds) return json(res, 409, { error: 'This TV is not paired yet.', code: 'NEED_PAIR' });
     if (cast) { cast.handle.stop(); await cast.handle.done.catch(() => {}); }
     try {
-      const url = await lanRelayUrl(relay.create(m3u8, referer || ''), device.host);
+      const url = await lanRelayUrl(relay.create(m3u8, referer || '', renewFrom(m3u8)), device.host);
       const handle = await airplay.play({ host: device.host, port: device.port || 7000, creds, url, log: (m) => console.log('[cast]', m) });
       cast = { device, handle, url, since: new Date().toISOString() };
       handle.done.then((why) => { console.log('[cast] ended:', why); lastCastEnd = why; if (cast && cast.handle === handle) cast = null; });

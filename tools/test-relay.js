@@ -200,6 +200,50 @@ const aud = tsPacket(0x101, pes([]), true);
     calls.length = 0;
     await handle({ method: 'GET', headers: {} }, r3, `/relay/${id}/index.m3u8`);
     assert.equal(calls.length, 1, 'a playlist 404 is not retried');
+
+    // --- handle: a signed manifest link is renewed from its page
+    // Some hosts sign the link with an expiry and answer 403 after it. The
+    // session asks for a fresh link, keeps its id, and the player hears nothing.
+    {
+      const soon = Math.floor(Date.now() / 1000) + 60, later = soon + 1800;
+      const oldUrl = `https://host.example/live.php?e=${soon}&sig=old`, newUrl = `https://host.example/live.php?e=${later}&sig=new`;
+      let renewed = 0;
+      const sid = create(oldUrl, 'https://ref.example/', async () => { renewed++; return { m3u8: newUrl, referer: 'https://ref2.example/' }; });
+      calls.length = 0;
+      globalThis.fetch = async (url, opt) => {
+        calls.push(url + ' ' + opt.headers.Referer);
+        if (url === oldUrl) return new Response('expired', { status: 403 });
+        return new Response(mediaList(5, ['https://cdn.example/seg5']), { status: 200 });
+      };
+      const a = fakeRes();
+      await handle({ method: 'GET', headers: {} }, a, `/relay/${sid}/index.m3u8`);
+      assert.equal(a.status, 200, 'the player gets a playlist, not the 403');
+      assert.equal(renewed, 1);
+      assert.deepEqual(calls, [oldUrl + ' https://ref.example/', newUrl + ' https://ref2.example/'], 'refetched on the fresh link with its referer');
+      const b = fakeRes();
+      await handle({ method: 'GET', headers: {} }, b, `/relay/${sid}/index.m3u8`);
+      assert.equal(calls.length, 3, 'later fetches go straight to the fresh link');
+      assert.equal(renewed, 1, 'a link with half an hour left is not renewed again');
+
+      // Close to its expiry the link is renewed in the background, before the host refuses it.
+      const near = `https://host.example/live.php?e=${soon}&sig=near`;
+      let asked = 0;
+      const sid2 = create(near, '', async () => { asked++; return { m3u8: newUrl, referer: '' }; });
+      globalThis.fetch = async (url) => { calls.push(url); return new Response(mediaList(5, ['https://cdn.example/seg5']), { status: 200 }); };
+      calls.length = 0;
+      await handle({ method: 'GET', headers: {} }, fakeRes(), `/relay/${sid2}/index.m3u8`);
+      await new Promise((r) => setTimeout(r, 10));
+      await handle({ method: 'GET', headers: {} }, fakeRes(), `/relay/${sid2}/index.m3u8`);
+      assert.equal(asked, 1, 'renewed once, ahead of the expiry');
+      assert.deepEqual(calls, [near, newUrl], 'the old link serves until the fresh one is in');
+
+      // No page to renew from: the 403 is passed on as before.
+      const sid3 = create(oldUrl, '');
+      globalThis.fetch = async () => new Response('expired', { status: 403 });
+      const c = fakeRes();
+      await handle({ method: 'GET', headers: {} }, c, `/relay/${sid3}/index.m3u8`);
+      assert.equal(c.status, 502);
+    }
   } finally {
     globalThis.fetch = realFetch;
   }
