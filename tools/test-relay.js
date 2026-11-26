@@ -51,6 +51,45 @@ const { rewritePlaylist, unwrapSegment } = require('../relay');
   assert.equal(r.ts, false); assert.equal(r.data.length, mp4.length);
 }
 
+// --- unwrapSegment: a real PNG whose pixels carry a gzip of the TS
+// Seen Nov 26, 2026 on an image CDN: 801 px wide RGB, rows in all five PNG
+// filters, the pixel bytes are "TIKTIKPX", the gzip length, the gzip, then
+// zero padding.
+{
+  const zlib = require('node:zlib');
+  const chunk = (type, data) => { const h = Buffer.alloc(8); h.writeUInt32BE(data.length, 0); h.write(type, 4, 'latin1'); return Buffer.concat([h, data, Buffer.alloc(4)]); };
+  const picture = (pixels, width = 100) => {
+    const row = width * 3, rows = Math.ceil(pixels.length / row);
+    const px = Buffer.alloc(rows * row); pixels.copy(px);
+    const raw = Buffer.alloc(rows * (row + 1));
+    for (let y = 0; y < rows; y++) {
+      const f = y % 5;   // none, left, up, average, Paeth
+      raw[y * (row + 1)] = f;
+      for (let x = 0; x < row; x++) {
+        const a = x >= 3 ? px[y * row + x - 3] : 0, b = y ? px[(y - 1) * row + x] : 0, c = y && x >= 3 ? px[(y - 1) * row + x - 3] : 0;
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        const pred = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f];
+        raw[y * (row + 1) + 1 + x] = px[y * row + x] - pred;
+      }
+    }
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(rows, 4); ihdr[8] = 8; ihdr[9] = 2;
+    const z = zlib.deflateSync(raw);
+    return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ihdr), chunk('IDAT', z.subarray(0, 50)), chunk('IDAT', z.subarray(50)), chunk('IEND', Buffer.alloc(0))]);
+  };
+  const ts = Buffer.alloc(188 * 400);
+  for (let i = 0; i < 400; i++) { ts[i * 188] = 0x47; ts.writeUInt32BE(i * 2654435761 >>> 0, i * 188 + 4); }
+  const gz = zlib.gzipSync(ts, { level: 0 });
+  const len = Buffer.alloc(4); len.writeUInt32BE(gz.length);
+  const r = unwrapSegment(picture(Buffer.concat([Buffer.from('TIKTIKPX'), len, gz])));
+  assert.equal(r.ts, true, 'the TS inside the picture is found');
+  assert.equal(Buffer.compare(r.data, ts), 0, 'exactly the TS payload');
+
+  // An ordinary picture is left alone.
+  const plain = picture(Buffer.alloc(3000, 0x80));
+  const p = unwrapSegment(plain);
+  assert.equal(p.ts, false); assert.equal(Buffer.compare(p.data, plain), 0);
+}
+
 // --- extendWindow: the relay serves the segments it has seen, not just the host's last four
 const { extendWindow, trimToKeyframe, handle, create } = require('../relay');
 const mediaList = (seq, names, extra = []) => ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:4', `#EXT-X-MEDIA-SEQUENCE:${seq}`, ...extra, ...names.flatMap((n) => ['#EXTINF:4.0,', `${n}.ts`])].join('\n') + '\n';
@@ -243,6 +282,43 @@ const aud = tsPacket(0x101, pes([]), true);
       const c = fakeRes();
       await handle({ method: 'GET', headers: {} }, c, `/relay/${sid3}/index.m3u8`);
       assert.equal(c.status, 502);
+    }
+
+    // --- handle: a host that drops connections does not end the stream
+    // One playlist error is enough for mpv to stop. A dropped connection is
+    // tried again, and while the host stays down the last good playlist answers.
+    {
+      const drop = () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } }); };
+      const sid = create('https://flaky.example/live.m3u8', '');
+      const path = `/relay/${sid}/index.m3u8`;
+      const none = fakeRes();
+      calls.length = 0;
+      globalThis.fetch = async (url) => { calls.push(url); drop(); };
+      await handle({ method: 'GET', headers: {} }, none, path);
+      assert.equal(calls.length, 3, 'a dropped connection is tried three times');
+      assert.equal(none.status, 502, 'nothing to fall back on yet');
+
+      calls.length = 0;
+      globalThis.fetch = async (url) => { calls.push(url); if (calls.length < 3) drop(); return new Response(mediaList(7, ['https://cdn.example/seg7']), { status: 200 }); };
+      const good = fakeRes();
+      await handle({ method: 'GET', headers: {} }, good, path);
+      assert.equal(good.status, 200, 'the third try is served');
+
+      globalThis.fetch = async () => drop();
+      const down = fakeRes();
+      await handle({ method: 'GET', headers: {} }, down, path);
+      assert.equal(down.status, 200, 'the host is down: the last good playlist answers');
+      assert.equal(down.body, good.body);
+
+      globalThis.fetch = async () => new Response('busy', { status: 503 });
+      const busy = fakeRes();
+      await handle({ method: 'GET', headers: {} }, busy, path);
+      assert.equal(busy.status, 200, 'a 5xx from the host is covered the same way');
+
+      globalThis.fetch = async () => new Response('gone', { status: 404 });
+      const gone = fakeRes();
+      await handle({ method: 'GET', headers: {} }, gone, path);
+      assert.equal(gone.status, 404, 'a 404 still reaches the player');
     }
   } finally {
     globalThis.fetch = realFetch;

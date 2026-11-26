@@ -12,6 +12,7 @@
 // so it is not an open proxy.
 
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const { UA } = require('./resolver');
 
 const FETCH_TIMEOUT = 15000;
@@ -20,6 +21,9 @@ const IDLE_MS = 30000;        // a session counts as playing for this long after
 const RETRY_MS = 1000;        // wait between tries when a segment is not on the CDN yet
 const RENEW_MS = 180000;      // a signed manifest link is renewed this long before it expires
 const RENEW_RETRY_MS = 30000; // a failed renewal waits this long before the next try
+const NET_TRIES = 3;          // a fetch the host drops (ECONNRESET) is tried this many times
+const NET_RETRY_MS = 300;     // wait between those tries
+const STALE_MS = 60000;       // an unreachable host's playlist is answered from the last good copy this long
 const WINDOW = 12;            // segments served per live playlist; hosts often list only four
 
 const sessions = new Map();   // id -> { m3u8, referer, allowed: Set<string>, lastHit }
@@ -82,6 +86,28 @@ function renewLink(s) {
   }).catch((e) => { console.error('[relay] could not renew the manifest link:', e.message); return false; })
     .finally(() => { s.renewing = null; });
   return s.renewing;
+}
+
+// A host under load drops one connection and answers the next, so a dropped
+// fetch is tried again. Our own timeout is not.
+async function fetchUp(url, s, signal) {
+  for (let i = 1; ; i++) {
+    try { return await fetch(url, { headers: headersFor(s), signal, redirect: 'follow' }); }
+    catch (e) {
+      if (signal.aborted || i >= NET_TRIES) throw e;
+      await new Promise((r) => setTimeout(r, NET_RETRY_MS));
+    }
+  }
+}
+
+// mpv ends the stream on a single playlist error. While the host cannot be
+// reached the player gets the last good playlist again: it finds nothing new,
+// plays on from its buffer and asks once more.
+function sendLast(req, res, s, key) {
+  const last = s.last && s.last.get(key);
+  if (!last || Date.now() - last.at > STALE_MS) return false;
+  send(res, 200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Content-Length': Buffer.byteLength(last.body) }, req.method === 'HEAD' ? '' : last.body);
+  return true;
 }
 
 // Tags that describe the whole playlist; everything else before a URI belongs
@@ -171,15 +197,74 @@ function rewritePlaylist(text, baseUrl, id, s) {
   }).filter((line) => line !== null).join('\n');
 }
 
+// Some hosts go further than a PNG header: the file is a real picture, and its
+// pixel bytes are a short tag, a length and a gzip of the segment. Returns what
+// the pixels carry, or null for anything else.
+const PNG_SIG = Buffer.from('89504e470d0a1a0a', 'hex');
+const GZIP_SIG = Buffer.from('1f8b08', 'hex');
+const CHANNELS = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+
+// Undo PNG's row filters (none, left, up, average, Paeth): `row` bytes a row
+// after its filter byte, `bpp` bytes a pixel.
+function unfilter(raw, row, bpp) {
+  const out = Buffer.alloc(Math.floor(raw.length / (row + 1)) * row);
+  for (let y = 0, o = 0; o + row < raw.length; y++, o += row + 1) {
+    const f = raw[o], at = y * row, up = at - row;
+    if (f > 4) return null;
+    for (let x = 0; x < row; x++) {
+      const a = x >= bpp ? out[at + x - bpp] : 0;
+      const b = y ? out[up + x] : 0;
+      let v = raw[o + 1 + x];
+      if (f === 1) v += a;
+      else if (f === 2) v += b;
+      else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) {
+        const c = y && x >= bpp ? out[up + x - bpp] : 0;
+        const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      out[at + x] = v;
+    }
+  }
+  return out;
+}
+
+function fromPicture(buf) {
+  if (buf.length < 64 || buf.compare(PNG_SIG, 0, 8, 0, 8) !== 0) return null;
+  let row = 0, bpp = 0;
+  const idat = [];
+  for (let p = 8; p + 12 <= buf.length;) {
+    const len = buf.readUInt32BE(p), type = buf.toString('latin1', p + 4, p + 8);
+    if (type === 'IHDR') {
+      const bits = (CHANNELS[buf[p + 17]] || 0) * buf[p + 16];
+      if (buf[p + 20]) return null;   // interlaced
+      row = Math.ceil(buf.readUInt32BE(p + 8) * bits / 8);
+      bpp = Math.max(1, bits >> 3);
+    } else if (type === 'IDAT') idat.push(buf.subarray(p + 8, p + 8 + len));
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  if (!row || !idat.length) return null;
+  try {
+    const px = unfilter(zlib.inflateSync(Buffer.concat(idat)), row, bpp);
+    if (!px) return null;
+    const gz = px.subarray(0, 64).indexOf(GZIP_SIG);
+    if (gz < 0) return px;
+    const len = gz >= 4 ? px.readUInt32BE(gz - 4) : 0;
+    return zlib.gunzipSync(px.subarray(gz, len && gz + len <= px.length ? gz + len : px.length));
+  } catch { return null; }
+}
+
 // Cut anything before the first MPEG-TS sync pattern (0x47 every 188 bytes)
 // and anything after the last whole packet. Non-TS data (fMP4, raw AAC)
 // comes back untouched.
 function unwrapSegment(buf) {
-  const limit = Math.min(buf.length - 188 * 4, 4096);
+  const src = fromPicture(buf) || buf;
+  const limit = Math.min(src.length - 188 * 4, 4096);
   for (let i = 0; i < limit; i++) {
-    if (buf[i] !== 0x47 || buf[i + 188] !== 0x47 || buf[i + 376] !== 0x47 || buf[i + 564] !== 0x47) continue;
-    const len = Math.floor((buf.length - i) / 188) * 188;
-    return { data: buf.subarray(i, i + len), ts: true, stripped: i + (buf.length - i - len) };
+    if (src[i] !== 0x47 || src[i + 188] !== 0x47 || src[i + 376] !== 0x47 || src[i + 564] !== 0x47) continue;
+    const len = Math.floor((src.length - i) / 188) * 188;
+    return { data: src.subarray(i, i + len), ts: true, stripped: buf.length - len };
   }
   return { data: buf, ts: false, stripped: 0 };
 }
@@ -266,7 +351,7 @@ async function handle(req, res, pathname) {
     // A segment the playlist already lists can take a moment to land on the
     // CDN, so a 404 there gets two more tries before the player hears of it.
     for (let attempt = 1; ; attempt++) {
-      up = await fetch(url, { headers: headersFor(s), signal: ctrl.signal, redirect: 'follow' });
+      up = await fetchUp(url, s, ctrl.signal);
       if (up.status !== 404 || isPlaylist || attempt >= 3) break;
       await new Promise((r) => setTimeout(r, RETRY_MS));
     }
@@ -278,21 +363,24 @@ async function handle(req, res, pathname) {
         url = s.m3u8;
         ctrl = new AbortController();
         timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT);
-        up = await fetch(url, { headers: headersFor(s), signal: ctrl.signal, redirect: 'follow' });
+        up = await fetchUp(url, s, ctrl.signal);
       }
     }
   } catch (e) {
     clearTimeout(timer);
+    if (isPlaylist && sendLast(req, res, s, pathname)) return true;
     send(res, 502, { 'Content-Type': 'text/plain' }, `Could not reach the stream host: ${e.message}`);
     return true;
   }
   try {
+    if (isPlaylist && up.status >= 500 && sendLast(req, res, s, pathname)) return true;
     if (!up.ok) { send(res, up.status === 404 ? 404 : 502, { 'Content-Type': 'text/plain' }, `The stream host answered ${up.status}.`); return true; }
     if (isPlaylist) {
       const text = await up.text();
       if (!text.trim().startsWith('#EXTM3U')) { send(res, 502, { 'Content-Type': 'text/plain' }, 'The stream host did not return a playlist.'); return true; }
       s.lastHit = Date.now();
       const body = rewritePlaylist(extendWindow(text, url, s), up.url || url, m[1], s);
+      (s.last = s.last || new Map()).set(pathname, { body, at: Date.now() });
       send(res, 200, { 'Content-Type': 'application/vnd.apple.mpegurl', 'Content-Length': Buffer.byteLength(body) }, req.method === 'HEAD' ? '' : body);
       return true;
     }
@@ -302,6 +390,11 @@ async function handle(req, res, pathname) {
     if (ts && !s.joined) { s.joined = true; data = trimToKeyframe(data); }
     const type = ts ? 'video/mp2t' : (up.headers.get('content-type') || 'application/octet-stream');
     send(res, 200, { 'Content-Type': type, 'Content-Length': data.length }, req.method === 'HEAD' ? '' : data);
+    return true;
+  } catch (e) {
+    // The connection dropped while the body was coming in.
+    if (isPlaylist && sendLast(req, res, s, pathname)) return true;
+    send(res, 502, { 'Content-Type': 'text/plain' }, `Could not reach the stream host: ${e.message}`);
     return true;
   } finally {
     clearTimeout(timer);
