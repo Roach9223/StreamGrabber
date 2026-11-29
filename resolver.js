@@ -21,6 +21,7 @@ const { chromium } = require('playwright-core');
 const vm = require('node:vm');
 const { findBrowser, NO_BROWSER_MSG } = require('./browsers');
 
+const POLL = 50;             // ms between looks at what the network watch has caught
 const NAV_TIMEOUT = 30000;   // ms to wait for the page's first response
 const CAPTURE_WAIT = 5000;   // ms to watch the network before decoding scripts
 const POKE_WAIT = 6000;      // ms to watch after poking the player
@@ -57,6 +58,7 @@ async function closeBrowser() {
   if (!browserPromise) return;
   const b = await browserPromise.catch(() => null);
   browserPromise = null;
+  fetchState = null;
   if (b) await b.close().catch(() => {});
 }
 
@@ -79,20 +81,145 @@ function manifestLooksComplete(text) {
   return /#EXT-X-STREAM-INF/i.test(text) || /#EXTINF/i.test(text);
 }
 
-async function fetchManifest(url, referer, { timeout = 8000 } = {}) {
-  const headers = { 'User-Agent': UA, 'Accept': '*/*' };
-  if (referer) { headers.Referer = referer; headers.Origin = referer.replace(/\/$/, ''); }
+// Some hosts publish the live playlist as JSON instead of HLS: a target
+// duration and a list of segments, each with a sequence number (sn), a
+// discontinuity counter (cc), a duration and a URL. Seen Nov 29, 2026, next to
+// an .m3u8 twin listing the same segments. Returns the HLS media playlist the
+// JSON describes; anything else comes back untouched.
+function toHls(text) {
+  const t = String(text || '').trim();
+  if (t[0] !== '{' || !t.includes('"segments"')) return text;
+  let j;
+  try { j = JSON.parse(t); } catch { return text; }
+  const segs = (Array.isArray(j.segments) ? j.segments : []).filter((x) => x && typeof x.url === 'string' && x.duration > 0);
+  if (!segs.length) return text;
+  const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const out = [
+    '#EXTM3U', '#EXT-X-VERSION:3',
+    `#EXT-X-TARGETDURATION:${Math.round(num(j.target_duration, 0)) || Math.round(Math.max(...segs.map((x) => x.duration)))}`,
+    `#EXT-X-MEDIA-SEQUENCE:${num(segs[0].sn, num(j.sequence, 0))}`,
+    `#EXT-X-DISCONTINUITY-SEQUENCE:${num(segs[0].cc, 0)}`,
+  ];
+  segs.forEach((x, i) => {
+    if (i && x.cc !== segs[i - 1].cc) out.push('#EXT-X-DISCONTINUITY');
+    out.push(`#EXTINF:${Number(x.duration).toFixed(3)},`, x.url);
+  });
+  return out.join('\n') + '\n';
+}
+
+const hostOf = (url) => { try { return new URL(url).hostname; } catch { return ''; } };
+const REFUSED = (status) => status === 403 || status === 401;
+
+// ---------------------------------------------------------------------------
+// Fetching through the browser. Some stream hosts answer 403 to anything that
+// does not open its connection the way a browser does: on Nov 29, 2026 one
+// gave Edge 200 and Node 403 on the same link, whatever the headers, ciphers
+// or HTTP version. The browser the resolver already drives is a client those
+// hosts accept, so their requests are made by a blank page inside it. The page
+// sits on the player's own origin, so Origin, Referer and CORS are what the
+// real player sends.
+
+const browserHosts = new Set();   // hosts that refused Node and answered the browser
+let fetchState = null;            // { browser, context: Promise, pages: Map<origin, Promise<Page>> }
+
+function fetchPage(browser, origin) {
+  if (!fetchState || fetchState.browser !== browser) {
+    fetchState = { browser, context: browser.newContext({ userAgent: UA, ignoreHTTPSErrors: true, serviceWorkers: 'block' }), pages: new Map() };
+  }
+  const st = fetchState;
+  let p = st.pages.get(origin);
+  if (!p) {
+    p = (async () => {
+      const page = await (await st.context).newPage();
+      // An empty document on that origin, answered here: nothing of the site loads.
+      const blank = `${origin}/streamgrabber-relay`;
+      await page.route(blank, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>relay</title>' }));
+      await page.goto(blank, { waitUntil: 'commit' });
+      await page.unroute(blank);
+      return page;
+    })();
+    p.catch(() => { if (st.pages.get(origin) === p) st.pages.delete(origin); });
+    st.pages.set(origin, p);
+  }
+  return p;
+}
+
+// Runs in the page. The body crosses back as base64: a segment is a few MB.
+async function inPageFetch({ url, timeout, noReferrer }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const res = await fetch(url, { headers, signal: ctrl.signal, redirect: 'follow' });
-    const text = await res.text();
-    return { ok: res.ok, status: res.status, text, complete: manifestLooksComplete(text) };
+    const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store', referrerPolicy: noReferrer ? 'no-referrer' : 'strict-origin-when-cross-origin' });
+    const blob = await r.blob();
+    const b64 = await new Promise((ok, fail) => {
+      const fr = new FileReader();
+      fr.onload = () => ok(String(fr.result).slice(String(fr.result).indexOf(',') + 1));
+      fr.onerror = () => fail(fr.error);
+      fr.readAsDataURL(blob);
+    });
+    return { status: r.status, url: r.url, type: r.headers.get('content-type') || '', b64 };
   } catch (e) {
-    return { ok: false, status: 0, text: '', complete: false, error: e.message };
+    return { status: 0, error: ctrl.signal.aborted ? 'timed out' : String((e && e.message) || e) };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * GET a URL from inside the browser. Never rejects.
+ * @returns {Promise<{ status: number, url?: string, type?: string, data?: Buffer, error?: string }>}
+ */
+async function browserFetch(url, referer, { timeout = 15000 } = {}) {
+  // With no referer the page sits on the stream host itself, a same-origin fetch.
+  const origin = originOf(referer) || originOf(url);
+  if (!origin) return { status: 0, error: 'not a URL' };
+  let last = { status: 0, error: 'no browser' };
+  // A page that died (browser restarted, tab crashed) is rebuilt once.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let page = null;
+    try {
+      const browser = await getBrowser();
+      page = fetchPage(browser, origin);
+      const r = await (await page).evaluate(inPageFetch, { url, timeout, noReferrer: !originOf(referer) });
+      if (r.b64 !== undefined) { r.data = Buffer.from(r.b64, 'base64'); delete r.b64; }
+      return r;
+    } catch (e) {
+      last = { status: 0, error: String((e && e.message) || e).split('\n')[0] };
+      if (fetchState && page && fetchState.pages.get(origin) === page) fetchState.pages.delete(origin);
+    }
+  }
+  return last;
+}
+
+// Is the manifest there and whole? Asked from Node first; a host that refuses
+// Node is asked again through the browser and remembered, so the relay starts
+// there. The calls go through module.exports so the tests can stand in for the
+// browser.
+async function fetchManifest(url, referer, { timeout = 8000 } = {}) {
+  const host = hostOf(url);
+  let res = null;
+  if (!browserHosts.has(host)) {
+    const headers = { 'User-Agent': UA, 'Accept': '*/*' };
+    if (referer) { headers.Referer = referer; headers.Origin = referer.replace(/\/$/, ''); }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const r = await fetch(url, { headers, signal: ctrl.signal, redirect: 'follow' });
+      res = { ok: r.ok, status: r.status, text: await r.text() };
+    } catch (e) {
+      res = { ok: false, status: 0, text: '', error: e.message };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (!res || REFUSED(res.status)) {
+    const b = await module.exports.browserFetch(url, referer, { timeout });
+    if (b.status >= 200 && b.status < 300) { browserHosts.add(host); res = { ok: true, status: b.status, text: b.data.toString('utf8'), via: 'browser' }; }
+    else if (!res) res = { ok: false, status: b.status, text: b.data ? b.data.toString('utf8') : '', error: b.error };
+  }
+  res.text = toHls(res.text);
+  res.complete = manifestLooksComplete(res.text);
+  return res;
 }
 
 // ---------------------------------------------------------------------------
@@ -313,9 +440,10 @@ async function findPlayerFrames(page) {
 /**
  * @param {string} inputUrl
  * @param {(msg: string) => void} [onLog]
+ * @param {{ signal?: AbortSignal }} [opts] aborting closes the page and the call rejects
  * @returns {Promise<{ m3u8: string, referer: string, embedUrl: string, pageUrl: string, method: string, title: string, log: string[] }>}
  */
-async function resolve(inputUrl, onLog) {
+async function resolve(inputUrl, onLog, { signal } = {}) {
   const log = [];
   const say = (m) => { log.push(m); if (onLog) onLog(m); };
   const t0 = Date.now();
@@ -336,6 +464,9 @@ async function resolve(inputUrl, onLog) {
     serviceWorkers: 'block',
   });
   context.setDefaultTimeout(NAV_TIMEOUT);
+  // Closing the context fails whatever the page is waiting on, and the finally below tidies up.
+  const abort = () => { context.close().catch(() => {}); };
+  if (signal) { if (signal.aborted) abort(); else signal.addEventListener('abort', abort, { once: true }); }
 
   const candidates = []; // { url, referer, frameUrl, hasBody, complete, master, at }
   const seen = new Set();
@@ -376,14 +507,15 @@ async function resolve(inputUrl, onLog) {
     const ct = (res.headers()['content-type'] || '').toLowerCase();
     const byType = ct.includes('mpegurl') || ct.includes('x-mpegurl');
     const byUrl = looksLikeManifestUrl(url);
-    if (!byType && !byUrl && !(ct.includes('text') || ct.includes('octet') || ct === '')) return;
+    if (!byType && !byUrl && !(ct.includes('text') || ct.includes('octet') || ct.includes('json') || ct === '')) return;
     if (!byType && !byUrl && req.resourceType() === 'document') return;
     let body = '';
     try {
       // Only pull bodies for responses that could plausibly be a manifest.
       const len = Number(res.headers()['content-length'] || 0);
       if (!byType && !byUrl && len > 200000) return;
-      body = (await res.text()).slice(0, 4000);
+      // A playlist published as JSON counts: it is read as the HLS it describes.
+      body = toHls(await res.text()).slice(0, 4000);
     } catch { /* body unavailable (redirect, aborted) */ }
     if (byType || byUrl || body.trim().startsWith('#EXTM3U')) {
       const headers = req.headers();
@@ -421,7 +553,7 @@ async function resolve(inputUrl, onLog) {
       const end = Date.now() + ms;
       while (Date.now() < end) {
         if (candidates.some((c) => c.complete || c.hasBody)) return true;
-        await page.waitForTimeout(250);
+        await page.waitForTimeout(POLL);
       }
       return candidates.length > 0;
     };
@@ -529,7 +661,7 @@ async function resolve(inputUrl, onLog) {
         waited = true;
         say('waiting for the player to request its manifest');
         const end = Date.now() + WIRE_WAIT;
-        while (Date.now() < end && !candidates.some((c) => !tried.has(c.url))) await page.waitForTimeout(250);
+        while (Date.now() < end && !candidates.some((c) => !tried.has(c.url))) await page.waitForTimeout(POLL);
         candidates.sort(rank);
         best = candidates.find((c) => !tried.has(c.url));
       }
@@ -646,4 +778,4 @@ async function resolveEmbedDirect(context, url, say) {
   return found;
 }
 
-module.exports = { resolve, closeBrowser, warm: () => getBrowser().catch(() => {}), fetchManifest, bruteDecode, vmExtract, manifestLooksComplete, UA };
+module.exports = { resolve, closeBrowser, warm: () => getBrowser().catch(() => {}), fetchManifest, browserFetch, browserHosts, toHls, bruteDecode, vmExtract, manifestLooksComplete, UA };

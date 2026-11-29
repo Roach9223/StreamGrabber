@@ -13,7 +13,8 @@
 
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
-const { UA } = require('./resolver');
+const resolver = require('./resolver');
+const { UA, toHls } = resolver;
 
 const FETCH_TIMEOUT = 15000;
 const MAX_ALLOWED = 4000;     // URLs remembered per session; live playlists keep adding segments
@@ -88,12 +89,39 @@ function renewLink(s) {
   return s.renewing;
 }
 
+// The same request made by the browser (resolver.browserFetch), shaped like a
+// fetch Response. A browser that cannot be reached counts as a dropped fetch.
+async function fetchViaBrowser(url, s) {
+  const r = await resolver.browserFetch(url, s.referer, { timeout: FETCH_TIMEOUT });
+  if (!r.status) throw new Error(r.error || 'the browser did not answer');
+  const data = r.data || Buffer.alloc(0);
+  return {
+    status: r.status, ok: r.status >= 200 && r.status < 300, url: r.url || url,
+    headers: { get: (k) => (String(k).toLowerCase() === 'content-type' ? r.type || null : null) },
+    text: async () => data.toString('utf8'), arrayBuffer: async () => data,
+  };
+}
+
 // A host under load drops one connection and answers the next, so a dropped
 // fetch is tried again. Our own timeout is not.
+// Some hosts refuse anything that does not connect the way a browser does
+// (403 to Node, 200 to Edge on the same link). The first refusal is asked
+// again through the browser; when that works the host is remembered and
+// everything for it goes that way.
 async function fetchUp(url, s, signal) {
+  let host = '';
+  try { host = new URL(url).hostname; } catch { /* not a URL */ }
+  if (resolver.browserHosts.has(host)) return fetchViaBrowser(url, s);
   for (let i = 1; ; i++) {
-    try { return await fetch(url, { headers: headersFor(s), signal, redirect: 'follow' }); }
-    catch (e) {
+    try {
+      const up = await fetch(url, { headers: headersFor(s), signal, redirect: 'follow' });
+      if (up.status !== 403 && up.status !== 401) return up;
+      const again = await fetchViaBrowser(url, s).catch(() => null);
+      if (!again || !again.ok) return up;
+      resolver.browserHosts.add(host);
+      console.log('[relay]', host, 'refuses the app and answers the browser; fetching it through the browser');
+      return again;
+    } catch (e) {
       if (signal.aborted || i >= NET_TRIES) throw e;
       await new Promise((r) => setTimeout(r, NET_RETRY_MS));
     }
@@ -376,7 +404,7 @@ async function handle(req, res, pathname) {
     if (isPlaylist && up.status >= 500 && sendLast(req, res, s, pathname)) return true;
     if (!up.ok) { send(res, up.status === 404 ? 404 : 502, { 'Content-Type': 'text/plain' }, `The stream host answered ${up.status}.`); return true; }
     if (isPlaylist) {
-      const text = await up.text();
+      const text = toHls(await up.text());   // a playlist published as JSON is read as the HLS it describes
       if (!text.trim().startsWith('#EXTM3U')) { send(res, 502, { 'Content-Type': 'text/plain' }, 'The stream host did not return a playlist.'); return true; }
       s.lastHit = Date.now();
       const body = rewritePlaylist(extendWindow(text, url, s), up.url || url, m[1], s);

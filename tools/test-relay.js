@@ -202,9 +202,38 @@ const aud = tsPacket(0x101, pes([]), true);
   assert.equal(Buffer.compare(trimToKeyframe(notTs), notTs), 0, 'non-TS data untouched');
 }
 
+// --- toHls: a live playlist published as JSON reads as the HLS playlist it describes
+// Seen Nov 29, 2026: the player polls .../cdn/hls/<name>.json, and the host's own
+// .m3u8 twin lists the same segments.
+const resolver = require('../resolver');
+const jsonList = (first, n, cc = () => 0) => JSON.stringify({
+  schema_version: 1, playlist: 'live.m3u8', sequence: 7000 + first, target_duration: 4,
+  segments: Array.from({ length: n }, (_, i) => ({ id: `x-${first + i}.ts`, sn: first + i, cc: cc(first + i), duration: i % 2 ? 3.854 : 4.204, url: `https://img.example/obj/${first + i}~origin.image?x-expires=1`, pts: 1 })),
+});
+{
+  const { toHls, manifestLooksComplete } = resolver;
+  const out = toHls(jsonList(4314, 3, (sn) => (sn < 4316 ? 2 : 3)));
+  assert.deepEqual(out.trim().split('\n'), [
+    '#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-TARGETDURATION:4', '#EXT-X-MEDIA-SEQUENCE:4314', '#EXT-X-DISCONTINUITY-SEQUENCE:2',
+    '#EXTINF:4.204,', 'https://img.example/obj/4314~origin.image?x-expires=1',
+    '#EXTINF:3.854,', 'https://img.example/obj/4315~origin.image?x-expires=1',
+    '#EXT-X-DISCONTINUITY',
+    '#EXTINF:4.204,', 'https://img.example/obj/4316~origin.image?x-expires=1',
+  ]);
+  assert.ok(manifestLooksComplete(out));
+  const hls = mediaList(1, ['a']);
+  assert.equal(toHls(hls), hls, 'HLS comes back untouched');
+  assert.equal(toHls('{"ok":true}'), '{"ok":true}', 'other JSON comes back untouched');
+  assert.equal(toHls('{"segments":[]}'), '{"segments":[]}', 'no segments: not a playlist');
+  assert.equal(toHls('{broken'), '{broken');
+}
+
 // --- handle: a segment 404 is retried before the player hears about it
 (async () => {
   const realFetch = globalThis.fetch;
+  // No browser in these tests unless one stands in.
+  const realBrowserFetch = resolver.browserFetch;
+  resolver.browserFetch = async () => ({ status: 0, error: 'no browser' });
   const calls = [];
   const body = Buffer.concat([pat, pmt, vid([7, 8, 5])]);
   globalThis.fetch = async (url) => {
@@ -320,8 +349,99 @@ const aud = tsPacket(0x101, pes([]), true);
       await handle({ method: 'GET', headers: {} }, gone, path);
       assert.equal(gone.status, 404, 'a 404 still reaches the player');
     }
+
+    // --- handle: a JSON playlist is served as HLS, its segments through the relay
+    {
+      const sid = create('https://json.example/sh/access/tok/cdn/hls/ch31.json', 'https://ref.example/');
+      globalThis.fetch = async () => new Response(jsonList(4314, 4), { status: 200, headers: { 'content-type': 'application/json' } });
+      const r = fakeRes();
+      await handle({ method: 'GET', headers: {} }, r, `/relay/${sid}/index.m3u8`);
+      assert.equal(r.status, 200);
+      const lines = String(r.body).trim().split('\n');
+      assert.equal(lines[0], '#EXTM3U');
+      assert.ok(lines.includes('#EXT-X-MEDIA-SEQUENCE:4314'));
+      assert.equal(lines.filter((l) => l.startsWith(`/relay/${sid}/s/`)).length, 4, 'four segments, each through the relay');
+      assert.equal(lines.at(-1), `/relay/${sid}/s/` + Buffer.from('https://img.example/obj/4317~origin.image?x-expires=1').toString('base64url'));
+      // The next poll moved on two segments: the window keeps the ones already seen.
+      globalThis.fetch = async () => new Response(jsonList(4316, 4), { status: 200 });
+      const r2 = fakeRes();
+      await handle({ method: 'GET', headers: {} }, r2, `/relay/${sid}/index.m3u8`);
+      assert.equal(String(r2.body).split('\n').filter((l) => l.startsWith('/relay/')).length, 6, 'the window grows across polls');
+      assert.ok(String(r2.body).includes('#EXT-X-MEDIA-SEQUENCE:4314'));
+    }
+
+    // --- handle: a host that refuses the app and answers a browser is fetched through the browser
+    // Seen Nov 29, 2026: 403 to Node whatever the headers, 200 to Edge on the same
+    // link. The first refusal sends the request through the browser; after that
+    // the host is known and Node is not asked again.
+    {
+      const viaBrowser = [];
+      const seg = Buffer.concat([pat, pmt, vid([7, 8, 5])]);
+      resolver.browserFetch = async (url, referer) => {
+        viaBrowser.push(url + ' ' + referer);
+        if (/index\.m3u8$/.test(url)) return { status: 200, url, type: 'text/plain', data: Buffer.from(mediaList(9, ['seg9'])) };
+        return { status: 200, url, type: 'application/octet-stream', data: seg };
+      };
+      calls.length = 0;
+      globalThis.fetch = async (url) => { calls.push(url); return new Response('<html>403 Forbidden</html>', { status: 403 }); };
+      const m3u8 = 'https://picky.example/secure/tok/index.m3u8';
+      const sid = create(m3u8, 'https://player.example/');
+      const a = fakeRes();
+      await handle({ method: 'GET', headers: {} }, a, `/relay/${sid}/index.m3u8`);
+      assert.equal(a.status, 200, 'the browser got the playlist the app was refused');
+      assert.deepEqual(calls, [m3u8], 'Node asked once');
+      assert.deepEqual(viaBrowser, [m3u8 + ' https://player.example/']);
+      const b = fakeRes();
+      await handle({ method: 'GET', headers: {} }, b, `/relay/${sid}/s/${Buffer.from('https://picky.example/secure/tok/seg9.ts').toString('base64url')}`);
+      assert.equal(b.status, 200);
+      assert.equal(Buffer.compare(b.body, seg), 0, 'segment bytes come through whole');
+      assert.equal(calls.length, 1, 'the host is known: Node is not asked again');
+      assert.equal(viaBrowser.length, 2);
+
+      // A host the browser cannot open either: the 403 stands and the host is not marked.
+      resolver.browserFetch = async (url) => { viaBrowser.push(url); return { status: 403, url, type: 'text/html', data: Buffer.from('no') }; };
+      const sid2 = create('https://shut.example/live.m3u8', '');
+      const c = fakeRes();
+      await handle({ method: 'GET', headers: {} }, c, `/relay/${sid2}/index.m3u8`);
+      assert.equal(c.status, 502);
+      assert.ok(!resolver.browserHosts.has('shut.example'));
+      assert.ok(resolver.browserHosts.has('picky.example'));
+
+      // The browser going away mid-stream is a failed fetch, not a crash.
+      resolver.browserFetch = async () => ({ status: 0, error: 'browser closed' });
+      const d = fakeRes();
+      await handle({ method: 'GET', headers: {} }, d, `/relay/${sid}/index.m3u8`);
+      assert.equal(d.status, 200, 'the last good playlist answers while the browser is away');
+      assert.equal(d.body, a.body);
+    }
+
+    // --- fetchManifest: the check the resolver and the Test button use takes the same two steps
+    {
+      const { fetchManifest } = resolver;
+      resolver.browserHosts.clear();
+      let nodeAsked = 0;
+      globalThis.fetch = async () => { nodeAsked++; return new Response('<html>403 Forbidden</html>', { status: 403 }); };
+      resolver.browserFetch = async (url) => ({ status: 200, url, type: 'text/plain', data: Buffer.from(mediaList(3, ['s3'])) });
+      const first = await fetchManifest('https://picky.example/secure/tok/index.m3u8', 'https://player.example/');
+      assert.equal(first.complete, true, 'verified through the browser');
+      assert.equal(first.status, 200);
+      assert.ok(resolver.browserHosts.has('picky.example'), 'and the relay will start there');
+      await fetchManifest('https://picky.example/secure/tok/index.m3u8', 'https://player.example/');
+      assert.equal(nodeAsked, 1, 'Node is not asked twice');
+
+      resolver.browserFetch = async () => ({ status: 403, type: 'text/html', data: Buffer.from('no') });
+      const refused = await fetchManifest('https://shut.example/live.m3u8', '');
+      assert.equal(refused.complete, false);
+      assert.equal(refused.status, 403, 'a link nobody may open stays a 403');
+
+      globalThis.fetch = async () => new Response(jsonList(10, 4), { status: 200 });
+      const json = await fetchManifest('https://json.example/ch31.json', '');
+      assert.equal(json.complete, true, 'a JSON playlist verifies');
+      assert.ok(json.text.startsWith('#EXTM3U'));
+    }
   } finally {
     globalThis.fetch = realFetch;
+    resolver.browserFetch = realBrowserFetch;
   }
   console.log('relay tests passed');
 })().catch((e) => { console.error(e); process.exit(1); });

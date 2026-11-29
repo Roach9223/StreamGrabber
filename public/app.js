@@ -129,17 +129,22 @@
   };
 
   // ---- resolve a page to a stream. Resolves to { ok, r } or { ok: false, code, message }; never rejects.
-  const resolvePage = (u, onLog) => new Promise((done) => {
+  // cancel() drops the connection, which stops the work on the server; the promise then never settles.
+  const resolvePage = (u, onLog) => {
     const es = new EventSource('/api/resolve?url=' + encodeURIComponent(u));
-    es.addEventListener('log', (e) => { try { onLog(JSON.parse(e.data).message); } catch {} });
-    es.addEventListener('done', (e) => { es.close(); done({ ok: true, r: JSON.parse(e.data) }); });
-    es.addEventListener('error', (e) => {
-      es.close();
-      let message = 'Lost the connection to the local server.', code = 'CONN';
-      try { if (e.data) { const d = JSON.parse(e.data); message = d.message || message; code = d.code || code; } } catch {}
-      done({ ok: false, code, message });
+    const p = new Promise((done) => {
+      es.addEventListener('log', (e) => { try { onLog(JSON.parse(e.data).message); } catch {} });
+      es.addEventListener('done', (e) => { es.close(); done({ ok: true, r: JSON.parse(e.data) }); });
+      es.addEventListener('error', (e) => {
+        es.close();
+        let message = 'Lost the connection to the local server.', code = 'CONN';
+        try { if (e.data) { const d = JSON.parse(e.data); message = d.message || message; code = d.code || code; } } catch {}
+        done({ ok: false, code, message });
+      });
     });
-  });
+    p.cancel = () => es.close();
+    return p;
+  };
   const short = (m) => (m.length > 90 ? m.slice(0, 88) + '…' : m);
 
   // ---- Home: convert
@@ -624,7 +629,7 @@
     }
     return ok;
   };
-  // Best stream: try the top three in order until one verifies.
+  // Best stream: the top three convert at once and the first to verify plays; the rest are dropped.
   const playGame = async (S, g, how) => {
     if (converting) { toast('Already converting something. Give it a few seconds.'); return; }
     const info = await ensureStreams(S, g);
@@ -635,30 +640,36 @@
     showPick(S, g);
     converting = true; setRowBusy(g, true);
     const tries = info.streams.slice(0, 3);
-    let fallback = null;
+    const out = tries.map(() => null);   // each stream's answer, in rank order
+    rowSrc(g, tries.length > 1 ? `Trying the top ${tries.length} streams` : `Trying ${tries[0].name}`, '', true);
+    const jobs = tries.map((s) => { markPick(s, 'busy', 'trying'); return resolvePage(s.url, (m) => markPick(s, 'busy', short(m).slice(0, 48))); });
     try {
-      for (const s of tries) {
-        rowSrc(g, `Trying ${s.name}`, '', true); markPick(s, 'busy', 'trying');
-        const res = await resolvePage(s.url, (m) => rowSrc(g, `${s.name}: ${short(m)}`, '', true));
-        if (res.ok && res.r.verified) {
-          markPick(s, 'ok', 'verified');
-          rowSrc(g, `${s.name} · ${how === 'cast' ? 'casting' : 'playing in mpv'}`, 'ok');
-          converting = false;
-          const ok = await playResolved(S, g, s, res.r, how);
-          if (!ok) rowSrc(g, `${s.name} resolved, but playback did not start`, 'err');
-          return;
-        }
-        if (res.ok && res.r.m3u8 && !fallback) fallback = { s, r: res.r };
-        markPick(s, 'failed', res.ok ? (res.r.status === 'not-live' ? 'not live yet' : 'did not verify') : short(res.message));
-      }
+      const win = await new Promise((done) => {
+        jobs.forEach((job, i) => job.then((res) => {
+          const s = tries[i];
+          out[i] = res;
+          if (res.ok && res.r.verified) { markPick(s, 'ok', 'verified'); done(i); return; }
+          markPick(s, 'failed', res.ok ? (res.r.status === 'not-live' ? 'not live yet' : 'did not verify') : short(res.message));
+          if (out.every(Boolean)) done(-1);
+        }));
+      });
+      jobs.forEach((job, i) => { if (!out[i]) { job.cancel(); markPick(tries[i], '', 'not needed'); } });
       converting = false;
-      if (fallback) {
-        rowSrc(g, `${fallback.s.name} did not verify, playing it anyway`, 'warn');
-        toast('No stream verified; trying the best unverified one');
-        await playResolved(S, g, fallback.s, fallback.r, how);
+      if (win >= 0) {
+        const s = tries[win];
+        rowSrc(g, `${s.name} · ${how === 'cast' ? 'casting' : 'playing in mpv'}`, 'ok');
+        const ok = await playResolved(S, g, s, out[win].r, how);
+        if (!ok) rowSrc(g, `${s.name} resolved, but playback did not start`, 'err');
         return;
       }
-      rowSrc(g, 'None of the top three streams worked. Press More to try another by hand.', 'err');
+      const f = out.findIndex((x) => x.ok && x.r.m3u8);
+      if (f >= 0) {
+        rowSrc(g, `${tries[f].name} did not verify, playing it anyway`, 'warn');
+        toast('No stream verified; trying the best unverified one');
+        await playResolved(S, g, tries[f], out[f].r, how);
+        return;
+      }
+      rowSrc(g, 'None of the top streams worked. Press More to try another by hand.', 'err');
     } finally { converting = false; setRowBusy(g, false); }
   };
   // One chosen stream: resolve it and play whatever comes back.

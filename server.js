@@ -121,18 +121,12 @@ function buildCommandLine(mpvPath, playUrl) {
 // A stream converted from a match page can get a fresh manifest link from that
 // page. The relay asks for one when a signed link nears its expiry.
 function renewFrom(m3u8) {
-  const cfg = loadConfig();
-  const hit = [cfg.last, ...(cfg.history || [])].find((h) => h && h.m3u8 === m3u8 && h.pageUrl);
-  if (!hit) return null;
+  const hit = known(loadConfig(), m3u8);
+  if (!hit.pageUrl) return null;
+  // Not counted against the board's three: the stream on screen keeps its link whatever else is converting.
   return async () => {
-    if (busy) throw new Error('a conversion is already running');
-    busy = true;
-    try {
-      const r = await resolve(hit.pageUrl, () => {});
-      return { m3u8: r.m3u8, referer: r.referer };
-    } finally {
-      busy = false;
-    }
+    const r = await resolve(hit.pageUrl, () => {});
+    return { m3u8: r.m3u8, referer: r.referer };
   };
 }
 function relayUrl(id) {
@@ -194,6 +188,11 @@ function state() {
   return { version: require('./package.json').version, mpv: findMpv(cfg), last: cfg.last || null, history: cfg.history || [], configPath: CONFIG_PATH, playing: relay.active() };
 }
 
+// What the conversion of this stream recorded: its match page, embed and title.
+function known(cfg, m3u8) {
+  return [cfg.last, ...(cfg.history || [])].find((h) => h && h.m3u8 === m3u8 && h.pageUrl) || {};
+}
+
 function remember(cfg, entry) {
   cfg.last = entry;
   const hist = (cfg.history || []).filter((h) => h.m3u8 !== entry.m3u8);
@@ -204,7 +203,9 @@ function remember(cfg, entry) {
 // ---------------------------------------------------------------------------
 // Routes
 
-let busy = false;
+// The board races a game's top three streams, so three pages convert at once.
+let resolving = 0;
+const MAX_RESOLVING = 3;
 
 // One cast at a time. Pairing happens once per TV; the credentials live in
 // config.json under airplay.<deviceid>.
@@ -278,18 +279,27 @@ async function handle(req, res) {
     const target = url.searchParams.get('url') || '';
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive' });
     const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
-    if (busy) { send('error', { code: 'BUSY', message: 'A conversion is already running. Give it a few seconds.' }); return res.end(); }
-    busy = true;
+    if (resolving >= MAX_RESOLVING) { send('error', { code: 'BUSY', message: 'A conversion is already running. Give it a few seconds.' }); return res.end(); }
+    resolving++;
+    // The page stops listening when another stream won the race: stop the work and record nothing.
+    const stop = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) stop.abort(); });
+    const lines = [];
     try {
-      const r = await resolve(target, (m) => send('log', { message: m }));
+      const r = await resolve(target, (m) => { lines.push(m); if (!stop.signal.aborted) send('log', { message: m }); }, { signal: stop.signal });
+      if (stop.signal.aborted) return;
       const cfg = loadConfig();
       remember(cfg, { pageUrl: r.pageUrl, embedUrl: r.embedUrl, m3u8: r.m3u8, referer: r.referer, title: r.title, at: new Date().toISOString() });
       saveConfig(cfg);
+      // One line per conversion, and the resolver's own steps when it did not verify, so a bad night can be read back from the log.
+      console.log('[resolve]', target, '->', r.verified ? 'verified' : r.status, r.method, new URL(r.m3u8).host, `${r.elapsedMs} ms`, r.verified ? '' : '| ' + lines.join(' | '));
       send('done', r);
     } catch (e) {
+      if (stop.signal.aborted) return;
+      console.log('[resolve]', target, '-> failed', e.code || 'ERR', e.message, '| ' + lines.join(' | '));
       send('error', { code: e.code || 'ERR', message: e.message });
     } finally {
-      busy = false;
+      resolving--;
       res.end();
     }
     return;
@@ -325,7 +335,8 @@ async function handle(req, res) {
     } catch (e) {
       return json(res, 500, { error: `mpv failed to start: ${e.message}`, command });
     }
-    remember(cfg, { pageUrl: (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.pageUrl : '') || '', embedUrl: (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.embedUrl : '') || '', m3u8, referer: referer || '', title: title || (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.title : '') || '', at: new Date().toISOString() });
+    const k = known(cfg, m3u8);
+    remember(cfg, { pageUrl: k.pageUrl || '', embedUrl: k.embedUrl || '', m3u8, referer: referer || '', title: title || k.title || '', at: new Date().toISOString() });
     saveConfig(cfg);
     console.log('[stream]', command);
     return json(res, 200, { ok: true, command });
@@ -415,7 +426,8 @@ async function handle(req, res) {
       cast = { device, handle, url, since: new Date().toISOString() };
       handle.done.then((why) => { console.log('[cast] ended:', why); lastCastEnd = why; if (cast && cast.handle === handle) cast = null; });
       cfg.lastCast = device.id;
-      remember(cfg, { pageUrl: (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.pageUrl : '') || '', embedUrl: (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.embedUrl : '') || '', m3u8, referer: referer || '', title: title || (cfg.last && cfg.last.m3u8 === m3u8 ? cfg.last.title : '') || '', at: new Date().toISOString() });
+      const k = known(cfg, m3u8);
+      remember(cfg, { pageUrl: k.pageUrl || '', embedUrl: k.embedUrl || '', m3u8, referer: referer || '', title: title || k.title || '', at: new Date().toISOString() });
       saveConfig(cfg);
       console.log('[cast]', device.name, 'plays', url);
       return json(res, 200, { ok: true, url, device: device.name });
