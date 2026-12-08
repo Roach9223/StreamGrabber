@@ -40,9 +40,9 @@ function parseUtcLabel(when, now = new Date()) {
 }
 
 // nbabite and nflbite: "18 hr 30 min from now", "20 hours from now", "2 days from now",
-// "51 min from now". Rounded to five minutes so a label read mid-minute still lands on the hour.
+// "51 min from now", "3m from now". Rounded to five minutes so a label read mid-minute still lands on the hour.
 function parseFromNow(when, now = new Date()) {
-  const m = /(?:(\d+)\s*days?)?\s*(?:(\d+)\s*(?:hours?|hr))?\s*(?:(\d+)\s*min)?\s*from now/i.exec(String(when || ''));
+  const m = /(?:(\d+)\s*days?)?\s*(?:(\d+)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*m(?:in)?)?\s*from now/i.exec(String(when || ''));
   if (!m || (!m[1] && !m[2] && !m[3])) return null;
   const t = now.getTime() + (Number(m[1] || 0) * 1440 + Number(m[2] || 0) * 60 + Number(m[3] || 0)) * 60000;
   return new Date(Math.round(t / 300000) * 300000).toISOString();
@@ -54,7 +54,7 @@ function parseFromNow(when, now = new Date()) {
 function fromLabel(when, now) {
   const exact = parseUtcLabel(when, now);
   const kickoff = exact || parseFromNow(when, now);
-  return { kickoff, approx: !!kickoff && !exact && !/min/i.test(when) };
+  return { kickoff, approx: !!kickoff && !exact && !/\d\s*m/i.test(when) };
 }
 
 const slugName =(s) => s.split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
@@ -62,6 +62,9 @@ const slugName =(s) => s.split('-').filter(Boolean).map((w) => w[0].toUpperCase(
 const LEAGUES = {
   nfl: {
     site: 'nflbite', home: 'https://www.nflbite.is/', espn: 'football/nfl',
+    // The game host prints the week's cards too, in the same markup but without the
+    // channels. Read when the front page is down (Dec 7, 2026: Cloudflare 1027, a 429 for everyone).
+    mirror: 'https://links.nflbite.run/',
     gameHost: /^https:\/\/links\.nflbite\.run\//i,
     futureWindow: 7 * 24 * HOUR, // Thursday, Sunday and Monday games are one slate
     parseBoard(html, now) {
@@ -167,7 +170,11 @@ async function board(league, { fresh = false } = {}) {
   const hit = boardCache.get(league);
   if (!fresh && hit && Date.now() - hit.at < BOARD_TTL) return hit.board;
   const now = new Date();
-  const html = await get(L.home);
+  let html;
+  try { html = await get(L.home); } catch (e) {
+    if (!L.mirror) throw e;
+    try { html = await get(L.mirror); } catch (e2) { throw e; }
+  }
   const b = { site: L.site, home: L.home, ...windowed(L.parseBoard(html, now), now, L.futureWindow), at: now.toISOString() };
   boardCache.set(league, { at: Date.now(), board: b });
   return b;

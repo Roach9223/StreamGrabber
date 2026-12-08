@@ -21,6 +21,8 @@ assert.equal(parseFromNow('Tomorrow', NOW), null);
 assert.equal(parseFromNow('20 hours from now', NOW), '2026-11-02T08:00:00.000Z');
 assert.equal(parseFromNow('2 days from now', NOW), '2026-11-03T12:00:00.000Z');
 assert.equal(parseFromNow('18 hr 30 min from now', new Date('2026-11-01T12:00:40Z')), '2026-11-02T06:30:00.000Z', 'rounds to five minutes');
+assert.equal(parseFromNow('3m from now', NOW), '2026-11-01T12:05:00.000Z', 'the short form on the game host');
+assert.equal(parseFromNow('1h 20m from now', NOW), '2026-11-01T13:20:00.000Z');
 
 // --- nfl: the nflbite parser plus kickoff times
 {
@@ -38,6 +40,16 @@ assert.equal(parseFromNow('18 hr 30 min from now', new Date('2026-11-01T12:00:40
   assert.equal(ind.when, '2 days from now');
   assert.equal(ind.kickoff, '2026-11-03T12:00:00.000Z');
   assert.equal(ind.approx, true, 'a days-from-now label is approximate');
+}
+// The game host's own board (saved Dec 7, 2026), read when the front page is down.
+{
+  const b = LEAGUES.nfl.parseBoard(fixture('nflbite-links-board.html'), NOW);
+  const dal = b.upcoming.find((g) => g.away === 'Dallas Cowboys');
+  assert.equal(dal.url, 'https://links.nflbite.run/Seattle-Seahawks-vs-Dallas-Cowboys/70119');
+  assert.equal(dal.when, '3m from now');
+  assert.equal(dal.kickoff, '2026-11-01T12:05:00.000Z');
+  assert.equal(dal.approx, false, 'minutes are a real time');
+  assert.match(LEAGUES.nfl.mirror, LEAGUES.nfl.gameHost);
 }
 
 // --- nba: six cards, two live, kickoffs from "N hr M min from now"

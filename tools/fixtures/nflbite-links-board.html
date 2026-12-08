@@ -1,0 +1,900 @@
+<style>
+    /* PREMIUM MATCH CARDS */
+    .bg-white.hover-box {
+        background: linear-gradient(145deg, #111827, #0b0f19) !important;
+        border: 1px solid var(--border-color);
+        border-radius: 20px !important;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        overflow: hidden;
+        position: relative;
+    }
+    
+    .bg-white.hover-box::before {
+        content: '';
+        position: absolute;
+        top: 0; left: 0; right: 0; height: 3px;
+        background: linear-gradient(90deg, transparent, var(--primary-red), transparent);
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+    
+    .bg-white.hover-box:hover {
+        transform: translateY(-5px);
+        border-color: rgba(236, 71, 80, 0.3);
+        box-shadow: 0 20px 40px rgba(236, 71, 80, 0.15);
+    }
+    
+    .bg-white.hover-box:hover::before { opacity: 1; }
+    .bg-white.hover-box a { text-decoration: none !important; }
+    .bg-light-gray { background-color: transparent !important; }
+    
+    /* Live Animation */
+    @keyframes pulse-red {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(236, 71, 80, 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(236, 71, 80, 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(236, 71, 80, 0); }
+    }
+    
+    .live-dot {
+        display: inline-block;
+        width: 8px; height: 8px;
+        background-color: var(--primary-red);
+        border-radius: 50%;
+        margin-right: 6px;
+        animation: pulse-red 2s infinite;
+    }
+
+    .watch-cls {
+        background: linear-gradient(135deg, #EC4750 0%, #bd1c25 100%) !important;
+        color: #fff !important;
+        float: right;
+        box-shadow: 0 4px 15px rgba(236, 71, 80, 0.4);
+        border: none !important;
+        transition: 0.3s ease;
+    }
+    .watch-cls:hover { transform: scale(1.05); }
+    
+    .score {
+        margin-left: 12px;
+        font-weight: 800;
+        font-size: 1.4rem;
+        color: var(--primary-red);
+        background: rgba(236, 71, 80, 0.1);
+        padding: 2px 12px;
+        border-radius: 8px;
+    }
+    
+    .time-badge {
+        background-color: rgba(255, 255, 255, 0.03) !important;
+        color: var(--text-muted) !important;
+        border: 1px solid var(--border-color);
+        font-weight: 600;
+    }
+    
+    /* Segmented Control Tabs */
+    .tabs-box {
+        background: rgba(17, 24, 39, 0.6) !important;
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--border-color);
+        border-radius: 50px !important;
+        padding: 6px !important;
+        display: inline-flex !important;
+        margin: 20px auto 40px;
+    }
+    .btn-f { font-weight: 600; letter-spacing: 0.5px; transition: all 0.3s; }
+    .btn-secondary { background: transparent !important; border: none !important; color: var(--text-muted) !important; }
+    .btn-secondary:hover { color: #fff !important; }
+    .btn-danger {
+        background: var(--primary-red) !important;
+        border: none !important;
+        box-shadow: 0 4px 15px rgba(236, 71, 80, 0.4);
+    }
+
+    /* Teams Strip */
+    .teams-logo { margin: 0 6px; display: inline-block; }
+    .team-logo-img {
+        max-width: 45px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5));
+    }
+    .team-logo-img:hover {
+        transform: translateY(-8px) scale(1.2);
+        filter: drop-shadow(0 10px 15px rgba(236, 71, 80, 0.5));
+    }
+</style>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <meta name='impact-site-verification' value='3ceaa92f-1eb8-410f-a6e5-297592bba0e0'>
+    
+    
+      <link rel="icon" type="image/x-icon" href="https://nflbite.is/nflbite.png">
+
+
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!--
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.0/dist/css/bootstrap.min.css" integrity="sha384-B0vP5xmATw1+K9KRQjQERJvTumQW0nPEzvF6L/Z6nronJ3oUOFUFpCjEUQouq2+l" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css" integrity="sha512-iBBXm8fW90+nuLcSKlbmrPcLa0OT92xO1BIsZ+ywDWZCvqsWgccV3gFoRBv0z+8dLJgyAHIhR35VZc2oM/gI1w==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    -->
+    
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/all.min.css">
+    
+    <link rel="stylesheet" href="/css/nflstyle.css">
+ 
+ 
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GBBTM4ZWQD"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-GBBTM4ZWQD');
+</script>
+   
+   
+   
+   
+       <style>      
+       
+       .news-bg-main{
+           background:#EC4750;
+           padding-top: 2rem !important;
+       }
+       .news-heading{
+           color:#fff;
+           border-bottom:solid 2px #fff;
+           max-width:300px;
+           font-size: 1.5rem;
+           margin-bottom:20px;
+       }
+       .news-container{
+           text-align:center;
+       }
+       .news-container img{
+           max-width:100%;
+           margin:auto;
+       }
+       .news-images{
+           max-width:100%;
+       }
+       .image-container{
+           max-height:220px;
+           min-height:220px;
+       }
+.dropbtn {
+  background-color: #04AA6D;
+  color: black;
+  padding: 16px;
+  font-size: 16px;
+  border: none;
+}
+
+.dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.dropdown-content {
+  display: none;
+  position: absolute;
+  background-color: #ec4750;
+  min-width: 160px;
+  box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+  z-index: 1;
+}
+
+.dropdown-content a {
+  color: white;
+  padding: 12px 16px;
+  text-decoration: none;
+  display: block;
+}
+
+
+.dropdown-content a:hover {background-color: #DD0000;}
+
+.dropdown:hover .dropdown-content {display: block;}
+
+.dropdown:hover .dropbtn {background-color: #000000;}
+</style>
+    
+    <link rel="canonical" href="https://links.nflbite.run" />
+    
+    <meta name="robots" content="index,follow"/>
+                <meta name="googlebot" content="index,follow"/>
+                <meta name="next-head-count" content="6"/>
+    
+    
+    
+        
+         
+                    
+                            <title> Reddit NFL Streams Free | NFLBITE  </title>
+                <meta name="description" content="NFLBITE, NFLBITE.COM , NFLBITE LIVE , NFLBITE STREAMS , NFLBITE FREE. NFL LIVE STREAM is the best one stop solution for all NFL STREAMS in HD with 100+ links">    
+                <meta name="robots" content="index,follow"/><meta name="googlebot" content="index,follow"/><meta name="description" content="NFLBITE, NFLBITE.COM , NFLBITE LIVE , NFLBITE STREAMS , NFLBITE FREE. NFLBite is the best one stop solution for all NFL games live streams with 100+ links."/><meta name="next-head-count" content="6"/>
+            
+            
+                        
+        
+    
+    
+    
+</head>
+<body class="bg-white">
+    <div class="Wraper">
+        <div class="container">
+            <!-- header start -->
+            <style>
+    /* ULTRA-PREMIUM DARK THEME */
+    :root {
+        --bg-dark: #070b14;
+        --card-dark: #111827;
+        --primary-red: #EC4750;
+        --primary-red-hover: #ff5c65;
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    body, body.bg-white {
+        background-color: var(--bg-dark) !important;
+        color: var(--text-main) !important;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    /* Standard Static Header */
+    .header.bg-main {
+        background: rgba(7, 11, 20, 0.95) !important;
+        border-bottom: 1px solid var(--border-color);
+        position: relative;
+        z-index: 1000;
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .dropdown:hover>.dropdown-menu { display: block; }
+    #dropdownMenuButton { background: none; border: none; transition: 0.3s ease; }
+    #dropdownMenuButton:hover { color: var(--primary-red) !important; }
+    
+    .dropdown-content {
+        min-width: 220px !important;
+        background: rgba(17, 24, 39, 0.98) !important;
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        box-shadow: 0 15px 35px rgba(0,0,0,0.8);
+        padding: 8px 0;
+    }
+    
+    .dropdown-content a {
+        padding: 10px 20px;
+        color: var(--text-main) !important;
+        transition: 0.2s ease;
+        font-weight: 500;
+    }
+    
+    .dropdown-content a:hover {
+        background-color: rgba(236, 71, 80, 0.1) !important;
+        color: var(--primary-red) !important;
+        padding-left: 25px;
+    }
+
+    nav ul li a {
+        position: relative;
+        transition: 0.3s ease;
+    }
+    nav ul li a:hover { color: var(--primary-red) !important; }
+
+    /* TELEGRAM BANNER STYLES */
+    .telegram-banner {
+        background: #2CA5E0;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        padding: 14px 24px;
+        margin: 20px auto 0;
+        text-decoration: none !important;
+        box-shadow: 0 4px 15px rgba(44, 165, 224, 0.15);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .telegram-banner:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 8px 25px rgba(44, 165, 224, 0.3);
+    }
+    .telegram-icon-wrapper {
+        background: #fff;
+        color: #2CA5E0;
+        border-radius: 50%;
+        width: 46px;
+        height: 46px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        margin-right: 20px;
+        flex-shrink: 0;
+    }
+    .telegram-text-content {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .telegram-headline {
+        color: #fff;
+        font-size: 17px;
+        font-weight: 600;
+        margin-bottom: 6px;
+        line-height: 1.3;
+    }
+    .telegram-highlight {
+        color: #FFD700;
+        font-weight: 800;
+    }
+    .telegram-badge {
+        background: rgba(255, 255, 255, 0.25);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        padding: 4px 12px;
+        border-radius: 6px;
+        letter-spacing: 0.5px;
+    }
+
+    @media only screen and (max-width: 992px) {
+        .nav-res {
+            position: absolute;
+            top: 100%;
+            left: -1000px;
+            background: rgba(7, 11, 20, 0.98);
+            width: 100%;
+            transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border-bottom: 1px solid var(--border-color);
+        }
+        .nav-res.leftSlide { left: 0px !important; }
+        .show-mobile { display: block; }
+        .show-desktop { display: none; }
+    }
+
+    @media only screen and (max-width: 768px) {
+        .telegram-banner {
+            flex-direction: column;
+            text-align: center;
+            padding: 16px;
+        }
+        .telegram-icon-wrapper {
+            margin-right: 0;
+            margin-bottom: 12px;
+        }
+        .telegram-text-content {
+            align-items: center;
+        }
+        .telegram-headline {
+            font-size: 15px;
+            margin-bottom: 12px;
+        }
+    }
+</style>
+
+
+<header id="header" class="header bg-main py-3 px-3">
+    <div class="row no-gutters align-items-center">
+        <div class="col-11 col-lg-5 px-4">
+            <strong>
+                <a href="https://links.nflbite.run" class="text-u-h text-white">
+                    <img width="220" height="auto" border="0" align="center" alt="Reddit NFL Streams" src="https://www.nflbite.is/images/logonflbite.png"/>
+                </a>
+            </strong>
+        </div>
+        <div class="col-1 d-lg-none text-right">
+            <i class="font-24 text-white showBtn pointer" id="showBtn">
+                <img src="/images/barslogo.png" alt="menu icon" width="30"/>
+            </i>
+        </div>
+        
+        <div class="col-lg-7 col-12 nav-res d-lg-block" id="showDiv">
+            <span class="font-weight-bolder a-main-text font-24 float-right p-3 pointer showBtn d-lg-none">X</span>
+            <nav>
+                <ul class="d-flex flex-wrap align-items-center mb-0 mt-3 mt-lg-0">
+                    <li>
+                        <a href="https://www.nflbite.is/nflstreams/" class="text-white text-u-h font-16 px-3 font-weight-bold">Reddit NFL Streams</a>
+                    </li>
+                    
+                                                            
+                    <li>
+                        <a href="https://www.nflbite.is/live-scores/" class="text-white text-u-h font-16 px-3 font-weight-bold">Scores</a>
+                    </li>
+                    <li class="position-relative">
+                        <a href="http://www.nflbite.is/nfl-redzone-live-stream/" class="text-white text-u-h font-16 px-3 font-weight-bold">NFL RedZone</a>
+                    </li>
+                    <li class="position-relative show-mobile">
+                        <div class="dropdown"> 
+                            <a class="text-white text-white-remove text-u-h font-16 px-3 font-weight-bold" href="#">Teams</a>
+                            <div class="dropdown-content mt-2">
+                                                                    <a href="https://nflbite.is/teams/Arizona-Cardinals-live-stream/">Arizona Cardinals</a>
+                                                                    <a href="https://nflbite.is/teams/Chicago-Bears-live-stream/">Chicago Bears</a>
+                                                                    <a href="https://nflbite.is/teams/Green-Bay-Packers-live-stream/">Green Bay Packers</a>
+                                                                    <a href="https://nflbite.is/teams/New-York-Giants-live-stream/">New York Giants</a>
+                                                                    <a href="https://nflbite.is/teams/Detroit-Lions-live-stream/">Detroit Lions</a>
+                                                                    <a href="https://nflbite.is/teams/Washington-Commanders-live-stream/">Washington Commanders</a>
+                                                                    <a href="https://nflbite.is/teams/Philadelphia-Eagles-live-stream/">Philadelphia Eagles</a>
+                                                                    <a href="https://nflbite.is/teams/Pittsburgh-Steelers-live-stream/">Pittsburgh Steelers</a>
+                                                                    <a href="https://nflbite.is/teams/Los-Angeles-Rams-live-stream/">Los Angeles Rams</a>
+                                                                    <a href="https://nflbite.is/teams/San-Francisco-49ers-live-stream/">San Francisco 49ers</a>
+                                                                    <a href="https://nflbite.is/teams/Cleveland-Browns-live-stream/">Cleveland Browns</a>
+                                                                    <a href="https://nflbite.is/teams/Indianapolis-Colts-live-stream/">Indianapolis Colts</a>
+                                                                    <a href="https://nflbite.is/teams/Dallas-Cowboys-live-stream/">Dallas Cowboys</a>
+                                                                    <a href="https://nflbite.is/teams/Kansas-City-Chiefs-live-stream/">Kansas City Chiefs</a>
+                                                                    <a href="https://nflbite.is/teams/Los-Angeles-Chargers-live-stream/">Los Angeles Chargers</a>
+                                                                    <a href="https://nflbite.is/teams/Denver-Broncos-live-stream/">Denver Broncos</a>
+                                                                    <a href="https://nflbite.is/teams/New-York-Jets-live-stream/">New York Jets</a>
+                                                                    <a href="https://nflbite.is/teams/New-England-Patriots-live-stream/">New England Patriots</a>
+                                                                    <a href="https://nflbite.is/teams/Las-Vegas-Raiders-live-stream/">Las Vegas Raiders</a>
+                                                                    <a href="https://nflbite.is/teams/Tennessee-Titans-live-stream/">Tennessee Titans</a>
+                                                                    <a href="https://nflbite.is/teams/Houston-Texans-live-stream/">Houston Texans</a>
+                                                                    <a href="https://nflbite.is/teams/Minnesota-Vikings-live-stream/">Minnesota Vikings</a>
+                                                                    <a href="https://nflbite.is/teams/Atlanta-Falcons-live-stream/">Atlanta Falcons</a>
+                                                                    <a href="https://nflbite.is/teams/Miami-Dolphins-live-stream/">Miami Dolphins</a>
+                                                                    <a href="https://nflbite.is/teams/New-Orleans-Saints-live-stream/">New Orleans Saints</a>
+                                                                    <a href="https://nflbite.is/teams/Cincinnati-Bengals-live-stream/">Cincinnati Bengals</a>
+                                                                    <a href="https://nflbite.is/teams/Seattle-Seahawks-live-stream/">Seattle Seahawks</a>
+                                                                    <a href="https://nflbite.is/teams/Tampa-Bay-Buccaneers-live-stream/">Tampa Bay Buccaneers</a>
+                                                                    <a href="https://nflbite.is/teams/Carolina-Panthers-live-stream/">Carolina Panthers</a>
+                                                                    <a href="https://nflbite.is/teams/Baltimore-Ravens-live-stream/">Baltimore Ravens</a>
+                                                            </div>
+                        </div>
+                    </li>
+                    <li>
+                        <a href="https://www.nflbite.is/nflnews/" class="text-white text-u-h font-16 px-3 font-weight-bold">NFL News</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</header>
+
+<!-- TELEGRAM BANNER (Displays globally under navbar) -->
+<div class="container">
+    <a href="http://t.me/nflbite_official" class="telegram-banner">
+        <div class="telegram-icon-wrapper">
+            <i class="fab fa-telegram-plane"></i>
+        </div>
+        <div class="telegram-text-content">
+            <div class="telegram-headline">
+                Websites go down. Our links stay live. <span class="telegram-highlight">JOIN THE TELEGRAM</span>
+            </div>
+            <div class="telegram-badge">
+                FIND LINKS ADS FREE
+            </div>
+        </div>
+    </a>
+</div>        
+            <!-- main start -->
+            <main>
+                <div class="container">
+                                      <center>  
+                                      <a href="https://twitter.com/NFLBiteReddit_" class="twitter-follow-button" data-show-count="false">Follow @NFLBITE_REDDIT</a><script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>
+                                      
+                                      </center>  
+                    <section class="shedule py-4 rounded-larg px-4 py-5">
+    <div class="container">
+        
+        <!-- Teams Strip -->
+        <div class="text-center show-desktop mb-5">
+                            <a class="teams-logo" href="https://nflbite.is/teams/Arizona-Cardinals-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Arizona Cardinals.png?v=1.3" width="45" alt="Arizona Cardinals" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Chicago-Bears-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Chicago Bears.png?v=1.3" width="45" alt="Chicago Bears" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Green-Bay-Packers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Green Bay Packers.png?v=1.3" width="45" alt="Green Bay Packers" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/New-York-Giants-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/New York Giants.png?v=1.3" width="45" alt="New York Giants" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Detroit-Lions-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Detroit Lions.png?v=1.3" width="45" alt="Detroit Lions" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Washington-Commanders-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Washington Commanders.png?v=1.3" width="45" alt="Washington Commanders" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Philadelphia-Eagles-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Philadelphia Eagles.png?v=1.3" width="45" alt="Philadelphia Eagles" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Pittsburgh-Steelers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Pittsburgh Steelers.png?v=1.3" width="45" alt="Pittsburgh Steelers" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Los-Angeles-Rams-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Los Angeles Rams.png?v=1.3" width="45" alt="Los Angeles Rams" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/San-Francisco-49ers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/San Francisco 49ers.png?v=1.3" width="45" alt="San Francisco 49ers" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Cleveland-Browns-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Cleveland Browns.png?v=1.3" width="45" alt="Cleveland Browns" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Indianapolis-Colts-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Indianapolis Colts.png?v=1.3" width="45" alt="Indianapolis Colts" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Dallas-Cowboys-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Dallas Cowboys.png?v=1.3" width="45" alt="Dallas Cowboys" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Kansas-City-Chiefs-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Kansas City Chiefs.png?v=1.3" width="45" alt="Kansas City Chiefs" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Los-Angeles-Chargers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Los Angeles Chargers.png?v=1.3" width="45" alt="Los Angeles Chargers" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Denver-Broncos-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Denver Broncos.png?v=1.3" width="45" alt="Denver Broncos" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/New-York-Jets-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/New York Jets.png?v=1.3" width="45" alt="New York Jets" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/New-England-Patriots-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/New England Patriots.png?v=1.3" width="45" alt="New England Patriots" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Las-Vegas-Raiders-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Las Vegas Raiders.png?v=1.3" width="45" alt="Las Vegas Raiders" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Tennessee-Titans-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Tennessee Titans.png?v=1.3" width="45" alt="Tennessee Titans" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Houston-Texans-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Houston Texans.png?v=1.3" width="45" alt="Houston Texans" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Minnesota-Vikings-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Minnesota Vikings.png?v=1.3" width="45" alt="Minnesota Vikings" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Atlanta-Falcons-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Atlanta Falcons.png?v=1.3" width="45" alt="Atlanta Falcons" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Miami-Dolphins-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Miami Dolphins.png?v=1.3" width="45" alt="Miami Dolphins" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/New-Orleans-Saints-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/New Orleans Saints.png?v=1.3" width="45" alt="New Orleans Saints" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Cincinnati-Bengals-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Cincinnati Bengals.png?v=1.3" width="45" alt="Cincinnati Bengals" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Seattle-Seahawks-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Seattle Seahawks.png?v=1.3" width="45" alt="Seattle Seahawks" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Tampa-Bay-Buccaneers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Tampa Bay Buccaneers.png?v=1.3" width="45" alt="Tampa Bay Buccaneers" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Carolina-Panthers-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Carolina Panthers.png?v=1.3" width="45" alt="Carolina Panthers" />
+                </a>
+                            <a class="teams-logo" href="https://nflbite.is/teams/Baltimore-Ravens-live-stream/">
+                    <img class="team-logo-img" src="/images/premier/Baltimore Ravens.png?v=1.3" width="45" alt="Baltimore Ravens" />
+                </a>
+                    </div>
+                
+        <!-- Tabs -->
+        <div class="text-center">
+            <div class="tabs-box d-flex justify-content-center mt-2">
+                <a href="https://links.nflbite.run/date/yesterday" class="btn-f btn btn-secondary rounded-pill px-3 px-md-5">Last Week</a>
+                <a href="https://links.nflbite.run/date/today" class="btn-f btn btn-danger mx-1 mx-md-2 rounded-pill px-3 px-md-5">Current Week</a>
+                <a href="https://links.nflbite.run/date/tomorrow" class="btn-f btn btn-secondary rounded-pill px-3 px-md-5">Next Week</a>
+            </div>
+        </div>
+        
+        <!-- Match Container -->
+        <div class="p-3 clearfix rounded mt-4">
+            <div class="d-flex align-items-center mb-4">
+                <div class="bg-white p-2 rounded-circle d-inline-block shadow-sm">
+                    <img src="/images/nfllogo.png" alt="logo pic" width="25px" height="25px" class="img-fluid">
+                </div> 
+                <h3 class="text-white ml-3 mb-0 font-weight-bold" style="letter-spacing: 1px;">NFL STREAMS</h3>
+            </div>
+            
+            <div class="row p-2 justify-content-between">
+                                                    
+                    <div class="col-lg-5 col-md-12 m-md-2 my-3 p-4 rounded bg-white pointer hover-box">
+                                                
+                        <a href="https://links.nflbite.run/Seattle-Seahawks-vs-Dallas-Cowboys/70119" class="d-block w-100 text-white">
+                            <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4" style="border-color: rgba(255,255,255,0.05) !important;">
+                                <p class="time-badge d-inline-block rounded-pill py-1 px-3 mb-0 font-13">
+                                    <i class='far fa-clock mr-1 text-warning'></i> 3m from now                                </p>
+                                 
+                                                            </div>
+                            
+                            <div class="d-flex flex-column">
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:45px; height:45px; object-fit:contain; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));" src="/images/teams/Dallas Cowboys.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold font-18 text-white w-100">
+                                        Dallas Cowboys
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3 mb-2">
+                                    <img style="width:45px; height:45px; object-fit:contain; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));" src="/images/teams/Seattle Seahawks.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold font-18 text-white w-100">
+                                        Seattle Seahawks
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-5 col-md-12 m-md-2 my-3 p-4 rounded bg-white pointer hover-box">
+                                                
+                        <a href="https://links.nflbite.run/New-England-Patriots-vs-Minnesota-Vikings/70155" class="d-block w-100 text-white">
+                            <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4" style="border-color: rgba(255,255,255,0.05) !important;">
+                                <p class="time-badge d-inline-block rounded-pill py-1 px-3 mb-0 font-13">
+                                    3 days from now                                </p>
+                                 
+                                                            </div>
+                            
+                            <div class="d-flex flex-column">
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:45px; height:45px; object-fit:contain; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));" src="/images/teams/Minnesota Vikings.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold font-18 text-white w-100">
+                                        Minnesota Vikings
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3 mb-2">
+                                    <img style="width:45px; height:45px; object-fit:contain; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));" src="/images/teams/New England Patriots.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold font-18 text-white w-100">
+                                        New England Patriots
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                                                    
+                    <div class="col-lg-5 col-md-12 m-md-2 my-3 p-4 rounded bg-white pointer hover-box">
+                                                
+                        <a href="https://hoofoot.is/Pittsburgh-Steelers-vs-Houston-Texans/82438" class="d-block w-100 text-white">
+                            <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4" style="border-color: rgba(255,255,255,0.05) !important;">
+                                <p class="time-badge d-inline-block rounded-pill py-1 px-3 mb-0 font-13">
+                                    07 Dec 01:20 AM                                </p>
+                                 
+                                                                    <p class="watch-cls d-inline-block rounded-pill font-weight-bolder py-1 px-3 mb-0 font-13"><i class="fas fa-play mr-1"></i> Highlights</p>
+                                                            </div>
+                            
+                            <div class="d-flex flex-column">
+                                <div class="d-flex align-items-center my-2">
+                                    <img style="width:45px; height:45px; object-fit:contain; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));" src="/images/teams/Pittsburgh Steelers.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold font-18 text-white w-100">
+                                        Pittsburgh Steelers
+                                                                                    <span class="score float-right">13</span>
+                                                                            </p>
+                                </div>
+
+                                <div class="d-flex align-items-center mt-3 mb-2">
+                                    <img style="width:45px; height:45px; object-fit:contain; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.5));" src="/images/teams/Houston Texans.png" alt="team">
+                                    <p class="mb-0 ml-3 font-weight-bold font-18 text-white w-100">
+                                        Houston Texans
+                                                                                    <span class="score float-right">10</span>
+                                                                            </p>
+                                </div>
+                            </div>
+                        </a>
+                    </div>    
+                            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Modern Dark Theme Blog Section (No Images) -->
+<section class="shedule py-4 mt-4 mb-5" style="border-top: 1px solid rgba(255, 255, 255, 0.08);">
+    <div class="container">
+        <div class="row">
+            <div class="col-md-12 mb-4">
+                <h3 class="font-weight-bold text-white" style="border-left: 5px solid #EC4750; padding-left: 12px;">Latest NFL News</h3>
+            </div>
+                
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/why-broncos-de-eyioma-uwazurike-suspended/48" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            Why Broncos DE Eyioma Uwazurike suspended
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/2023-nfl-power-rankings-find-out-where-the-cowboys-chiefs-and-bills-stand-/47" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            2023 NFL Power Rankings: Find out where the Cowboys, Chiefs, and Bills stand 
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/nfl-qb-rankings:-updated-with-all-32-starters-from-sam-howell-to-patrick-mahomes/46" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            NFL QB Rankings: Updated with all 32 starters from Sam Howell to Patrick Mahomes
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/top-selling-nfl-jerseys/45" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            Top-selling NFL jerseys: Discover who has footballs best-selling jersey
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/nfl-offense-rankings-:-reviews-and-outlook-heading-in-2023-summer/44" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            NFL offense rankings : Reviews and outlook heading in 2023 summer
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/2024-nfl-mock-draft--cardinals--rams-take-caleb-williams--drake-maye/43" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            2024 NFL mock draft: Cardinals, Rams take Caleb Williams, Drake Maye
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/ranking-nfl-stadiums-2023:-best-and-worst-stadiums-in-nfl/42" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            Ranking NFL stadiums 2023: Best and worst stadiums in NFL
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/nfl-draft-order/41" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            2023 NFL Draft order: Every pick for all seven rounds
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                                        <div class="col-lg-4 col-md-6 mb-4">
+                <div class="rounded bg-white hover-box h-100 p-4 d-flex align-items-center" style="background: #111827 !important; border: 1px solid rgba(255,255,255,0.08);">
+                    <a href="https://links.nflbite.run/news/top-best-female-players-in-nfl-and-american-football/40" class="text-decoration-none w-100">
+                        <p class="font-weight-bold text-white mb-0 font-16" style="line-height: 1.5;">
+                            Top best Female Players In NFL And American Football
+                        </p>
+                        <span style="color: #EC4750; font-size: 13px; font-weight: 600; margin-top: 10px; display: inline-block;">Read Article &rarr;</span>
+                    </a>
+                </div>
+            </div>
+                    </div>
+    </div>
+</section>
+
+<section class="stream pb-5">
+            <strong class="font-50 my-5 font-sm-35 d-inline-block">Reddit NFL Streams</strong>
+        <article class="my-5">
+            <h3 class="font-weight-bold">What happened to Reddit NFL Streams?</h3>
+            <p class="font-21 my-3"><a href="" class="a-main-text">Reddit NFL Streams</a>,Reddit NFL Streams sub which was named /r/NFLStreams on reddit.com was the place where NFL fans could find so many working streaming links. Those links were posted by verified streamers and they were pointed to external sites hosted by those streamers themselves. The better the stream, higher it was ranked which allowed quality streams links ranked according to their performance.</p>
+            <p class="font-21 my-3">Every NFL game had around 40 different streamers, and each one of them had their own website and streams. So unlike a single streaming site, you had multiple streamers posting links on NFL sub which were ranked according to viewers votes. You could not get a better plateform for finding working NFL streaming links..</p>
+            <p class="font-21 my-3">During the peak of /r/NFLStreams there were around 4 million users per month who access free live streaming links which helped make it the biggest NFL stream community online.</p>
+            <p class="font-21 my-3">However, after so many copyright claims reddit folded like a cheap hooker who was punched in the stomach by a fat guy with soars on his face. And /r/nflstreams sub was banned from reddit.com.  </p>
+            
+            <h4 class="my-4">What are some <a href="" class="a-main-text">Reddit NFL Streams alternatives?</a></h4>
+            <p class="font-21 my-3">As you are on this page, we assume you are an NFL fan looking to find live streaming links for your favourite NFL team matches. And we can assure you, you came at the right place at the right time.NFLBite was created by same people who started the /r/NFLStreams. nflbite was launched after subreddit was removed from reddit. NFLbite works absolute same way as the nflstreams sub where users can post their links and these links are ranked according to how viewers vote for them.</p>
+            
+            <h4 class="my-4">What can you expect at <a href="" class="a-main-text">nflbite?</a></h4>
+            <p class="font-21 my-3">30 best streamers who joined nflbite after nflstreams sub was banned. They post links for every NFL game during the regular season. </p>
+     
+            <ul class="font-21 " style="list-style-type: disc;">
+                <li>At NFLbite, you will find all of the following:</li>
+                <li>You can also find the entire NFL 2021/22 season Schedule</li>
+                <li><a href="" class="a-main-text">Scores</a></li>
+                <li>NFL News durin the season.</li>
+                <li>player Stats and performance analysis</li>
+                <li>Videos for recent games</li>
+            </ul>
+            <p class="font-21 my-3">We curate content from around the web specially for you. NFLbite was created with great thought and precision and continues to be updated every week, and worked on every single day.</p>
+            <p class="font-21 my-3">To access all of our services, please refer to our homepage at <a href="" class="a-main-text">https://www.nflbite.is/</a>.</p>
+            <p class="font-21 my-3">If you ever have any suggestions or complaints, please feel free to share them with us. We always welcome feedback! You may get in touch with us via the Contact Us page. </p>
+            <h4>HOW TO USE NFLBITE ?</h4>
+            <p class="font-21 my-3">The homepage of our site at https://www.nflbite.is/ will be your reference point. We desig the site in such a way that once you are at homepage nflbite it will never take more than 1 click to reach the match page where you will find streaming links. </p>
+            <p class="font-21 my-3">As founders of /r/NFLStreams, we have over 5 years of experience managing streamers and ensuring a great user experience for you. We make sure that streamers are here for you, and we strive to make each game as best a watching experience for you as we can. </p>
+            <p class="font-21">This streams table is updated each and every week for every single game. We don’t skimp on anything! <br><br> So sit back, relax, grab a beer and watch your favourite team, for absolutely free!</p>
+            <h4 class="my-4">Need any more reasons to bookmark  <a href="" class="a-main-text">NFLbite?</a></h4>
+            <p class="font-21 my-3">We can 100% assure you that all the best streamers are with NFLbite For NFL streams specificly you are not going to find better streaming links anywehre else. The upcoming match schedule is updated every week. So all you need to do is visit the homepage nflbite and pick the match you want to see as every single regular season game is covered. So open NFLbite on your PC/mobile or even any console, start the match you want to see, open a beer and root for the team you love.</p>
+        </article>
+    </section>
+                
+                
+                
+                
+                </div>
+               
+            </main>
+            
+            
+            
+            
+            
+            <br><br><br><br><br>
+            <!-- footer start -->
+            <footer id="footer" class="footer py-5 mt-5" style="background-color: var(--card-dark); border-top: 1px solid var(--border-color);">
+    <div class="container">
+        <div class="row pt-2">
+            <div class="col-12">
+                <ul class="list-unstyled d-none d-lg-flex flex-wrap justify-content-center mb-4" style="gap: 15px; font-weight: 600;">
+                    <li><a href="https://www.streameast100.is/" class="text-white text-decoration-none">StreamEast</a></li>
+                    <li class="text-muted">|</li>
+                    <li><a href="https://totalsportekl.is" class="text-white text-decoration-none">TOTALSPORTEK</a></li>
+                    <li class="text-muted">|</li>
+                    <li><a href="https://www.footybite.gold/" class="text-white text-decoration-none">FOOTYBITE</a></li>
+                    <li class="text-muted">|</li>
+                    <li><a href="https://www.nflbite.is/" class="text-white text-decoration-none">NFLBITE</a></li>
+                    <li class="text-muted">|</li>
+                    <li><a href="https://nbabitez.com/" class="text-white text-decoration-none">NBABITE</a></li>
+                    <li class="text-muted">|</li>
+                    <li><a href="https://sportsurge.work/" class="text-white text-decoration-none">SPORTSURGE</a></li>
+                    <li class="text-muted">|</li>
+                    <li><a href="https://soccerstreams.gold/" class="text-white text-decoration-none">SOCCER STREAMS</a></li>
+                    <li class="text-muted">|</li>
+                    <li><a href="https://f1streams.st/" class="text-white text-decoration-none">F1 STREAMS</a></li>
+                </ul>
+                
+                <h4 class="font-m-18 text-center mb-4" style="color: var(--text-muted);">Reddit NFL Streams | NFL Streams | NFLbite live stream</h4>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-12">
+                <p class="text-center" style="color: var(--text-muted); font-size: 14px; max-width: 800px; margin: 0 auto;">
+                    Disclaimer: None of the videos is hosted by this site. Streams hosted on external sites like Youtube etc are provided with links here. This site is not responsible for the legality of the content. For legal issues, please contact appropriate media file owners/hosters.
+                </p>
+                
+                <div class="text-center mt-4">
+                    <a href="https://www.dmca.com/" target="_blank">
+                        <img src="/dmcaproteted.png" alt="DMCA PROTECTED BY DMCA.COM" width="125" height="62" style="opacity: 0.7; transition: 0.3s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XFT3PCPVKW"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-XFT3PCPVKW');
+</script>        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" integrity="sha512-894YE6QWD5I59HgZOGReFYm4dnWc1Qt5NtvYSaNcOP+u1T9qYdvdihz0PPSiiqn/+/3e7Jo4EaG7TubfWGUrMQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script>
+        $(document).ready(function () {
+            $(".showBtn").click(function () {
+                $("#showDiv").toggleClass('leftSlide');
+            });
+        });
+    </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"a38b88fcda3846839cdb241105bcec9a","r":1,"spa":2}' crossorigin="anonymous"></script>
+</body>
+</html>
