@@ -470,11 +470,25 @@ async function resolve(inputUrl, onLog, { signal } = {}) {
 
   const candidates = []; // { url, referer, frameUrl, hasBody, complete, master, at }
   const seen = new Set();
+  let home = '';    // origin of the page once it has loaded
+  let held = false; // an ad script tried to send the tab somewhere else
 
   await context.route('**/*', (route) => {
     const req = route.request();
     if (SKIP_TYPES.has(req.resourceType())) return route.abort();
     if (AD_HOST_RE.test(req.url())) return route.abort();
+    // Ad scripts on a match page send the tab itself to an advert a second or
+    // two after it loads, and the player goes with it (seen Dec 13, 2026). A
+    // page that already carries frames is the match page, so it stays: a 204
+    // leaves the document as it is. A bare redirect page has no frames and
+    // still goes through.
+    let leaving = false;
+    try { leaving = !!home && req.isNavigationRequest() && req.frame() === page.mainFrame() && originOf(req.url()) !== home && page.frames().length > 1; } catch {}
+    if (leaving) {
+      if (!held) say(`the page tried to send the tab to ${new URL(req.url()).host}, kept it on the match page`);
+      held = true;
+      return route.fulfill({ status: 204 });
+    }
     return route.continue();
   });
 
@@ -547,6 +561,7 @@ async function resolve(inputUrl, onLog, { signal } = {}) {
     } catch (e) {
       throw Object.assign(new Error(`Could not load the page: ${e.message.split('\n')[0]}`), { code: 'PAGE_LOAD' });
     }
+    home = originOf(page.url()) || '';
     title = (await page.title().catch(() => '')) || '';
 
     const waitForCandidate = async (ms) => {
