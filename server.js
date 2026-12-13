@@ -281,10 +281,19 @@ async function handle(req, res) {
     const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
     if (resolving >= MAX_RESOLVING) { send('error', { code: 'BUSY', message: 'A conversion is already running. Give it a few seconds.' }); return res.end(); }
     resolving++;
-    // The page stops listening when another stream won the race: stop the work and record nothing.
-    const stop = new AbortController();
-    res.on('close', () => { if (!res.writableEnded) stop.abort(); });
+    let held = true;
+    const free = () => { if (held) { held = false; resolving--; } };
     const lines = [];
+    const t0 = Date.now();
+    // The page stops listening when another stream won the race or Cancel was pressed: stop the
+    // work and give the place back now, since the browser can take seconds to let go. The log
+    // keeps how far it got, so a stream that was dropped for being slow can be read back.
+    const stop = new AbortController();
+    res.on('close', () => {
+      if (res.writableEnded) return;
+      stop.abort(); free();
+      console.log('[resolve]', target, '-> stopped', `${Date.now() - t0} ms`, '| ' + lines.join(' | '));
+    });
     try {
       const r = await resolve(target, (m) => { lines.push(m); if (!stop.signal.aborted) send('log', { message: m }); }, { signal: stop.signal });
       if (stop.signal.aborted) return;
@@ -299,7 +308,7 @@ async function handle(req, res) {
       console.log('[resolve]', target, '-> failed', e.code || 'ERR', e.message, '| ' + lines.join(' | '));
       send('error', { code: e.code || 'ERR', message: e.message });
     } finally {
-      resolving--;
+      free();
       res.end();
     }
     return;

@@ -122,6 +122,7 @@ h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; line-
 .row .src.warn { color: var(--warn); }
 .row .src.quiet { color: var(--faint); }
 .row .acts { display: flex; gap: 6px; justify-content: flex-end; }
+.row.busy .acts .btn:not(.cancel) { display: none; }
 .skel { display: inline-block; height: 12px; width: 120px; border-radius: 4px; background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; background: var(--surface-2); } }

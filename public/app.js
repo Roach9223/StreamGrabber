@@ -129,10 +129,12 @@
   };
 
   // ---- resolve a page to a stream. Resolves to { ok, r } or { ok: false, code, message }; never rejects.
-  // cancel() drops the connection, which stops the work on the server; the promise then never settles.
+  // cancel() drops the connection, which stops the work on the server, and settles the promise as CANCELLED.
   const resolvePage = (u, onLog) => {
     const es = new EventSource('/api/resolve?url=' + encodeURIComponent(u));
+    let stop = () => {};
     const p = new Promise((done) => {
+      stop = (message = 'Cancelled.') => { es.close(); done({ ok: false, code: 'CANCELLED', message }); };
       es.addEventListener('log', (e) => { try { onLog(JSON.parse(e.data).message); } catch {} });
       es.addEventListener('done', (e) => { es.close(); done({ ok: true, r: JSON.parse(e.data) }); });
       es.addEventListener('error', (e) => {
@@ -142,12 +144,15 @@
         done({ ok: false, code, message });
       });
     });
-    p.cancel = () => es.close();
+    p.cancel = (message) => stop(message);
     return p;
   };
+  // Stops the conversion on screen, whichever button started it. Null when nothing is running.
+  let cancelNow = null;
   const short = (m) => (m.length > 90 ? m.slice(0, 88) + '…' : m);
 
-  // ---- Home: convert
+  // ---- Home: convert. While it works the Convert button is the Cancel button.
+  let homeJob = null;
   const doConvert = () => new Promise((done) => {
     nowPlay = null; $('now-next').hidden = true;
     const u = urlIn.value.trim();
@@ -156,18 +161,20 @@
     go('home');
     converting = true;
     urlIn.classList.remove('bad');
-    convertBtn.disabled = true; convertBtn.textContent = 'Working';
+    convertBtn.textContent = 'Cancel'; convertBtn.classList.remove('go');
     badge.hidden = true;
     log.hidden = false; log.textContent = '';
     setStatus('Loading the page in a headless browser', '', true);
     const t0 = performance.now();
-    const finish = () => { converting = false; convertBtn.disabled = false; convertBtn.textContent = 'Convert'; };
-    resolvePage(u, (message) => {
+    const finish = () => { converting = false; homeJob = null; convertBtn.textContent = 'Convert'; convertBtn.classList.add('go'); };
+    homeJob = resolvePage(u, (message) => {
       log.textContent += (log.textContent ? '\n' : '') + message;
       log.scrollTop = log.scrollHeight;
       setStatus(short(message), '', true);
-    }).then((res) => {
+    });
+    homeJob.then((res) => {
       finish();
+      if (res.code === 'CANCELLED') { setStatus('Cancelled. Nothing was changed.'); return done(res); }
       if (!res.ok) { setStatus(res.message, 'err'); offerWatch(res.code === 'EMBED_DOWN' || res.code === 'NO_MANIFEST'); return done(res); }
       const r = res.r;
       fillResult(r);
@@ -571,6 +578,7 @@
   };
 
   // ---- the dock's stream list for one game
+  const TRY_AT_ONCE = 3, TRY_MAX = 9, SLOW_MS = 20000;   // see firstVerified
   let picked = null;
   const showPick = async (S, g) => {
     picked = g;
@@ -581,17 +589,19 @@
     if (!info) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'Still reading the stream list.'; return; }
     if (info.error) { $('pick-empty').hidden = false; $('pick-empty').textContent = info.error; return; }
     if (!info.streams.length) { $('pick-empty').hidden = false; $('pick-empty').textContent = 'No streams listed for this game yet.'; return; }
-    info.streams.slice(0, 3).forEach((s, i) => {
-      const item = el('div', 's'); item.dataset.url = s.url;
-      const nm = el('div', 'nm'); nm.append(el('b', '', s.name), el('span', '', [s.quality, s.thanks ? `${s.thanks} thanks` : s.channel].filter(Boolean).join(' · ')));
-      nm.title = `${s.name} · ${[s.quality, s.reputation, s.language, s.channel].filter(Boolean).join(' · ')}${s.thanks ? ` · ${s.thanks} thanks` : ''}`;
-      const acts = el('div', 'acts');
-      const w = el('button', 'btn go', 'Watch'); w.type = 'button'; w.addEventListener('click', () => playOne(S, g, s, 'mpv'));
-      const c = el('button', 'btn', 'Cast'); c.type = 'button'; c.addEventListener('click', () => playOne(S, g, s, 'cast'));
-      acts.append(w, c);
-      item.append(el('span', 'n', String(i + 1)), nm, acts);
-      list.appendChild(item);
-    });
+    // The top three, and any further down that a search for a working stream has reached.
+    info.streams.slice(0, Math.max(TRY_AT_ONCE, info.shown || 0)).forEach((s, i) => addPick(S, g, s, i));
+  };
+  const addPick = (S, g, s, i) => {
+    const item = el('div', 's'); item.dataset.url = s.url;
+    const nm = el('div', 'nm'); nm.append(el('b', '', s.name), el('span', '', [s.quality, s.thanks ? `${s.thanks} thanks` : s.channel].filter(Boolean).join(' · ')));
+    nm.title = `${s.name} · ${[s.quality, s.reputation, s.language, s.channel].filter(Boolean).join(' · ')}${s.thanks ? ` · ${s.thanks} thanks` : ''}`;
+    const acts = el('div', 'acts');
+    const w = el('button', 'btn go', 'Watch'); w.type = 'button'; w.addEventListener('click', () => playOne(S, g, s, 'mpv'));
+    const c = el('button', 'btn', 'Cast'); c.type = 'button'; c.addEventListener('click', () => playOne(S, g, s, 'cast'));
+    acts.append(w, c);
+    item.append(el('span', 'n', String(i + 1)), nm, acts);
+    $('pick').appendChild(item);
   };
   const markPick = (s, state, text) => {
     const item = $('pick').querySelector(`.s[data-url="${CSS.escape(s.url)}"]`); if (!item) return;
@@ -600,7 +610,17 @@
     if (text) span.textContent = text;
     span.style.color = state === 'failed' ? 'var(--live)' : state === 'ok' ? 'var(--go)' : '';
   };
-  const setRowBusy = (g, busy) => { const row = rowOf(g); if (!row) return; row.classList.toggle('busy', busy); row.querySelectorAll('.acts .btn').forEach((b) => { b.disabled = busy; }); };
+  // A busy row swaps its buttons for one Cancel button.
+  const setRowBusy = (g, busy) => {
+    const row = rowOf(g); if (!row) return;
+    const old = row.querySelector('.acts .cancel'); if (old) old.remove();
+    row.classList.toggle('busy', busy);
+    row.querySelectorAll('.acts .btn').forEach((b) => { b.disabled = busy; });
+    if (!busy) return;
+    const c = el('button', 'btn small cancel', 'Cancel'); c.type = 'button';
+    c.addEventListener('click', () => { if (cancelNow) cancelNow(); });
+    row.querySelector('.acts').appendChild(c);
+  };
   // Next stream: the one after the stream now playing, resolved the same way.
   const renderNext = () => {
     const info = nowPlay && nowPlay.S.streams.get(nowPlay.g.url);
@@ -629,7 +649,52 @@
     }
     return ok;
   };
-  // Best stream: the top three convert at once and the first to verify plays; the rest are dropped.
+  // The search for a working stream: three convert at a time and the first to verify wins. One that
+  // fails, or is still going after SLOW_MS (a good one takes 3 to 5 s), hands its place to the next
+  // on the list, down to TRY_MAX. Settles with { s, r } for the winner, or { s: null } with every
+  // answer when none verified or Cancel was pressed.
+  const firstVerified = (streams, onTry) => new Promise((done) => {
+    const queue = streams.slice(0, TRY_MAX).map((s) => ({ s, busy: 0 }));
+    const live = new Map();   // stream -> its conversion
+    const answers = [];
+    let over = false;
+    const end = (v) => {
+      if (over) return;
+      over = true; cancelNow = null;
+      live.forEach((job, s) => { job.cancel(); markPick(s, '', 'not needed'); });
+      done({ answers, ...v });
+    };
+    const launch = (item) => {
+      const { s } = item;
+      const job = resolvePage(s.url, (m) => { if (!over) markPick(s, 'busy', short(m).slice(0, 48)); });
+      const slow = setTimeout(() => job.cancel('took too long'), SLOW_MS);
+      live.set(s, job);
+      job.then((res) => {
+        clearTimeout(slow);
+        if (over) return;
+        if (res.ok && res.r.verified) { live.delete(s); markPick(s, 'ok', 'verified'); end({ s, r: res.r }); return; }
+        // The server converts three at a time. Told to wait, the stream keeps its place and asks again.
+        if (res.code === 'BUSY' && item.busy++ < 5) { setTimeout(() => { if (!over) launch(item); }, 700); return; }
+        live.delete(s);
+        answers.push(res);
+        markPick(s, 'failed', res.ok ? (res.r.status === 'not-live' ? 'not live yet' : 'did not verify') : short(res.message));
+        pump();
+      });
+    };
+    const pump = () => {
+      while (!over && live.size < TRY_AT_ONCE && queue.length) {
+        const item = queue.shift();
+        onTry(item.s);
+        markPick(item.s, 'busy', 'trying');
+        launch(item);
+      }
+      if (!live.size && !queue.length) end({ s: null });
+    };
+    cancelNow = () => end({ s: null, cancelled: true });
+    pump();
+  });
+  // Best stream for a game. A link that did not verify is never played from here: the relay reads
+  // it the same way the check did, so it would open mpv onto nothing.
   const playGame = async (S, g, how) => {
     if (converting) { toast('Already converting something. Give it a few seconds.'); return; }
     const info = await ensureStreams(S, g);
@@ -639,37 +704,27 @@
     if (how === 'cast' && !pickedDevice()) { castNote('Pick a TV first.', 'err'); return; }
     showPick(S, g);
     converting = true; setRowBusy(g, true);
-    const tries = info.streams.slice(0, 3);
-    const out = tries.map(() => null);   // each stream's answer, in rank order
-    rowSrc(g, tries.length > 1 ? `Trying the top ${tries.length} streams` : `Trying ${tries[0].name}`, '', true);
-    const jobs = tries.map((s) => { markPick(s, 'busy', 'trying'); return resolvePage(s.url, (m) => markPick(s, 'busy', short(m).slice(0, 48))); });
+    const all = info.streams;
+    rowSrc(g, all.length > 1 ? `Trying the top ${Math.min(TRY_AT_ONCE, all.length)} streams` : `Trying ${all[0].name}`, '', true);
     try {
-      const win = await new Promise((done) => {
-        jobs.forEach((job, i) => job.then((res) => {
-          const s = tries[i];
-          out[i] = res;
-          if (res.ok && res.r.verified) { markPick(s, 'ok', 'verified'); done(i); return; }
-          markPick(s, 'failed', res.ok ? (res.r.status === 'not-live' ? 'not live yet' : 'did not verify') : short(res.message));
-          if (out.every(Boolean)) done(-1);
-        }));
+      const res = await firstVerified(all, (s) => {
+        const i = all.indexOf(s);
+        if (i < TRY_AT_ONCE) return;
+        info.shown = Math.max(info.shown || 0, i + 1);
+        if (picked === g && !$('pick').querySelector(`.s[data-url="${CSS.escape(s.url)}"]`)) addPick(S, g, s, i);
+        rowSrc(g, `Stream ${i + 1} of ${all.length}: trying ${s.name}`, '', true);
       });
-      jobs.forEach((job, i) => { if (!out[i]) { job.cancel(); markPick(tries[i], '', 'not needed'); } });
       converting = false;
-      if (win >= 0) {
-        const s = tries[win];
-        rowSrc(g, `${s.name} · ${how === 'cast' ? 'casting' : 'playing in mpv'}`, 'ok');
-        const ok = await playResolved(S, g, s, out[win].r, how);
-        if (!ok) rowSrc(g, `${s.name} resolved, but playback did not start`, 'err');
+      if (res.s) {
+        rowSrc(g, `${res.s.name} · ${how === 'cast' ? 'casting' : 'playing in mpv'}`, 'ok');
+        const ok = await playResolved(S, g, res.s, res.r, how);
+        if (!ok) rowSrc(g, `${res.s.name} resolved, but playback did not start`, 'err');
         return;
       }
-      const f = out.findIndex((x) => x.ok && x.r.m3u8);
-      if (f >= 0) {
-        rowSrc(g, `${tries[f].name} did not verify, playing it anyway`, 'warn');
-        toast('No stream verified; trying the best unverified one');
-        await playResolved(S, g, tries[f], out[f].r, how);
-        return;
-      }
-      rowSrc(g, 'None of the top streams worked. Press More to try another by hand.', 'err');
+      const notUp = (x) => (x.ok ? x.r.status === 'not-live' : x.code === 'EMBED_DOWN');
+      if (res.cancelled) rowSrc(g, 'Cancelled', 'quiet');
+      else if (res.answers.length && res.answers.every(notUp)) rowSrc(g, 'The streams are not up yet. They go up a few minutes before kickoff.', 'warn');
+      else rowSrc(g, `None of the first ${res.answers.length} streams verified. Press More to try one by hand.`, 'err');
     } finally { converting = false; setRowBusy(g, false); }
   };
   // One chosen stream: resolve it and play whatever comes back.
@@ -679,8 +734,11 @@
     converting = true; setRowBusy(g, true);
     markPick(s, 'busy', 'trying'); rowSrc(g, `Trying ${s.name}`, '', true);
     try {
-      const res = await resolvePage(s.url, (m) => markPick(s, 'busy', short(m).slice(0, 48)));
-      converting = false;
+      const job = resolvePage(s.url, (m) => markPick(s, 'busy', short(m).slice(0, 48)));
+      cancelNow = () => job.cancel();
+      const res = await job;
+      converting = false; cancelNow = null;
+      if (res.code === 'CANCELLED') { markPick(s, '', 'cancelled'); rowSrc(g, 'Cancelled', 'quiet'); return; }
       if (!res.ok || !res.r.m3u8) { markPick(s, 'failed', res.ok ? 'no stream found' : short(res.message)); rowSrc(g, `${s.name}: ${res.ok ? 'no stream found' : res.message}`, 'err'); return; }
       markPick(s, 'ok', res.r.verified ? 'verified' : 'unverified, trying anyway');
       rowSrc(g, `${s.name} · ${how === 'cast' ? 'casting' : 'playing in mpv'}`, res.r.verified ? 'ok' : 'warn');
@@ -741,7 +799,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkBets(); });
 
   // ---- wiring
-  convertBtn.addEventListener('click', doConvert);
+  convertBtn.addEventListener('click', () => (homeJob ? homeJob.cancel() : doConvert()));
   streamBtn.addEventListener('click', doStream);
   checkBtn.addEventListener('click', doCheck);
   urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); doConvert(); } });

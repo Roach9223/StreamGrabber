@@ -467,6 +467,9 @@ async function resolve(inputUrl, onLog, { signal } = {}) {
   // Closing the context fails whatever the page is waiting on, and the finally below tidies up.
   const abort = () => { context.close().catch(() => {}); };
   if (signal) { if (signal.aborted) abort(); else signal.addEventListener('abort', abort, { once: true }); }
+  // The manifest check does not touch the page, so a closed context does not end it: against a
+  // host that hangs, a stopped conversion went on trying referers for 22 s (Dec 13, 2026).
+  const stopIfAborted = () => { if (signal && signal.aborted) throw Object.assign(new Error('Stopped.'), { code: 'STOPPED' }); };
 
   const candidates = []; // { url, referer, frameUrl, hasBody, complete, master, at }
   const seen = new Set();
@@ -686,12 +689,14 @@ async function resolve(inputUrl, onLog, { signal } = {}) {
       if (attempt) say(`trying the next candidate: ${best.url}`);
       let lastProbe = null;
       for (const r of normalised) {
+        stopIfAborted();
         const probe = await fetchManifest(best.url, r);
         lastProbe = probe;
         if (probe.complete) { chosen = r; break; }
         say(`referer ${r} -> ${probe.status || probe.error || 'no body'}${probe.text ? ` (${probe.text.length} bytes)` : ''}`);
       }
       if (chosen === null) {
+        stopIfAborted();
         const bare = await fetchManifest(best.url, '');
         if (bare.complete) { chosen = ''; say('manifest serves without any referer'); }
       }
