@@ -40,8 +40,15 @@ jobs:
           if-no-files-found: error
 
   mac:
-    # macOS 15 on Apple Silicon. The newest image (macos-latest) had no free machines when this was written.
-    runs-on: macos-15
+    # Each chip gets a machine of its own kind, so each build is tested on the chip it is for.
+    # macOS 15: the newest image (macos-latest) had no free machines when this was written.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-15, arch: arm64, name: apple-silicon }
+          - { runner: macos-15-intel, arch: x64, name: intel }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -52,17 +59,12 @@ jobs:
       - run: bun install --frozen-lockfile
         working-directory: betting
       - run: npm test
-      - run: node tools/build-mac.js --arch arm64
-      - run: node tools/build-mac.js --arch x64 --skip-betting
-      - name: Smoke test the Apple Silicon build
-        run: node tools/smoke.js dist/mac-arm64/StreamGrabber.app/Contents/MacOS/StreamGrabber
-      - name: Smoke test the Intel build under Rosetta
-        run: |
-          softwareupdate --install-rosetta --agree-to-license || true
-          node tools/smoke.js dist/mac-x64/StreamGrabber.app/Contents/MacOS/StreamGrabber
+      - run: node tools/build-mac.js --arch ${{ matrix.arch }}
+      - name: Smoke test the app
+        run: node tools/smoke.js dist/mac-${{ matrix.arch }}/StreamGrabber.app/Contents/MacOS/StreamGrabber
       - name: The disk image opens and the app in it starts the way Finder starts it
         run: |
-          hdiutil attach dist/StreamGrabber-mac-apple-silicon.dmg -nobrowse -mountpoint /tmp/sg
+          hdiutil attach dist/StreamGrabber-mac-${{ matrix.name }}.dmg -nobrowse -mountpoint /tmp/sg
           ls -la /tmp/sg
           codesign --verify --deep --strict /tmp/sg/StreamGrabber.app
           cp -R /tmp/sg/StreamGrabber.app /tmp/StreamGrabber.app
@@ -76,7 +78,7 @@ jobs:
           curl -sf -X POST http://127.0.0.1:47898/api/quit
       - uses: actions/upload-artifact@v7
         with:
-          name: StreamGrabber-mac
+          name: StreamGrabber-mac-${{ matrix.name }}
           path: dist/*.dmg
           if-no-files-found: error
 
