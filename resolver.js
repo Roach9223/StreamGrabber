@@ -26,7 +26,9 @@ const NAV_TIMEOUT = 30000;   // ms to wait for the page's first response
 const CAPTURE_WAIT = 5000;   // ms to watch the network before decoding scripts
 const POKE_WAIT = 6000;      // ms to watch after poking the player
 const WIRE_WAIT = 6000;      // ms to wait for the player's own manifest request after a decoded candidate fails
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
+// The browser says which system it runs on in other headers too, so the user agent names the same one.
+const MAC = process.platform === 'darwin';
+const UA = `Mozilla/5.0 (${MAC ? 'Macintosh; Intel Mac OS X 10_15_7' : 'Windows NT 10.0; Win64; x64'}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36`;
 
 // Resource types that never carry a manifest. Skipping them makes the page
 // load much faster and starves most of the ad scripts.
@@ -344,7 +346,7 @@ function vmExtract(scriptSource) {
     setInterval: () => 1, clearTimeout() {}, clearInterval() {},
     requestAnimationFrame: () => 1,
     document: doc,
-    navigator: { userAgent: UA, language: 'en-US', platform: 'Win32', plugins: [] },
+    navigator: { userAgent: UA, language: 'en-US', platform: MAC ? 'MacIntel' : 'Win32', plugins: [] },
     location: { href: '', hostname: '', origin: '', protocol: 'https:', search: '', hash: '' },
     screen: { width: 1920, height: 1080 },
     crypto: { getRandomValues: (a) => a, randomUUID: () => '00000000-0000-4000-8000-000000000000', subtle: {} },

@@ -6,6 +6,9 @@
   const convertBtn = $('convert'), streamBtn = $('stream'), checkBtn = $('check');
   const status = $('status'), log = $('log'), badge = $('badge'), resTitle = $('res-title'), cmdline = $('cmdline'), checkOut = $('check-out');
   let mpv = { found: false, path: '' };
+  // The page only ever runs on the machine the app runs on, so the browser can say which system that is.
+  const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent);
+  const HERE = IS_MAC ? 'mpv on this Mac' : 'mpv on this PC';
   let currentTitle = '';
   let converting = false;
 
@@ -66,8 +69,9 @@
 
   // ---- the current stream (Home's result card)
   const renderCommand = () => {
-    const psq = (s) => "'" + String(s).replace(/'/g, "''") + "'";
-    cmdline.textContent = ['&', psq(mpv.path || 'mpv.exe'), '--no-ytdl', psq(location.origin + '/relay/<session>/index.m3u8')].join(' ');
+    // PowerShell on Windows, a shell line on a Mac.
+    const psq = (s) => "'" + String(s).replace(/'/g, IS_MAC ? "'\\''" : "''") + "'";
+    cmdline.textContent = [...(IS_MAC ? [] : ['&']), psq(mpv.path || (IS_MAC ? 'mpv' : 'mpv.exe')), '--no-ytdl', psq(location.origin + '/relay/<session>/index.m3u8')].join(' ');
     cmdline.classList.remove('ran');
     streamBtn.disabled = !isUrl(m3u8In.value);
     updateCastBtn();
@@ -90,7 +94,7 @@
 
   // ---- state from the server
   const renderMpv = () => {
-    $('mpv-path').textContent = mpv.found ? mpv.path : 'Not found. Install it with winget install mpv, or set the path.';
+    $('mpv-path').textContent = mpv.found ? mpv.path : `Not found. Install it with ${IS_MAC ? 'brew install mpv' : 'winget install mpv'}, or set the path.`;
     $('mpv-path').className = 'd' + (mpv.found ? '' : ' bad');
     $('mpv-change').textContent = mpv.found ? 'Change' : 'Set path';
     $('mpv-svc').classList.toggle('missing', !mpv.found);
@@ -124,7 +128,7 @@
       if (s.last.pageUrl) urlIn.value = s.last.pageUrl;
       fillResult(s.last, { fromHistory: true });
       setStatus('Last stream loaded. Convert again for a fresh link, or press Watch to reuse it.');
-      setNow({ title: s.last.title || s.last.m3u8, meta: s.playing ? 'mpv on this PC' : 'mpv', since: s.last.at, playing: s.playing });
+      setNow({ title: s.last.title || s.last.m3u8, meta: s.playing ? HERE : 'mpv', since: s.last.at, playing: s.playing });
     } else renderCommand();
   };
 
@@ -218,7 +222,7 @@
       const r = await api('/api/stream', { m3u8, referer, title: currentTitle });
       cmdline.textContent = r.command; cmdline.classList.add('ran');
       setStatus('mpv launched. If nothing plays, check the referer and press Test.', 'ok');
-      setNow({ title: currentTitle || m3u8, meta: 'mpv on this PC', since: new Date().toISOString(), playing: true });
+      setNow({ title: currentTitle || m3u8, meta: HERE, since: new Date().toISOString(), playing: true });
       toast('mpv launched');
       loadState().catch(() => {});
       return true;
@@ -802,13 +806,14 @@
   convertBtn.addEventListener('click', () => (homeJob ? homeJob.cancel() : doConvert()));
   streamBtn.addEventListener('click', doStream);
   checkBtn.addEventListener('click', doCheck);
-  urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); doConvert(); } });
+  urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); doConvert(); } });
   urlIn.addEventListener('input', () => urlIn.classList.remove('bad'));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); doStream(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doStream(); } });
+  if (IS_MAC) { $('mod-key').textContent = 'Cmd'; $('mpv-input').placeholder = '/opt/homebrew/bin/mpv'; }
   [m3u8In, refIn].forEach((x) => x.addEventListener('input', renderCommand));
   $('paste').addEventListener('click', async () => {
     try { const t = (await navigator.clipboard.readText()).trim(); if (t) { urlIn.value = t; urlIn.classList.remove('bad'); doConvert(); } else toast('Clipboard is empty'); }
-    catch { urlIn.focus(); toast('Clipboard blocked. Use Ctrl+V'); }
+    catch { urlIn.focus(); toast(`Clipboard blocked. Use ${IS_MAC ? 'Cmd' : 'Ctrl'}+V`); }
   });
   document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', async () => {
     const x = $(b.dataset.for);

@@ -8,12 +8,37 @@ Paste a live-sport aggregator match link, click Convert, click Stream. mpv opens
 
 ## Download
 
-Grab `StreamGrabber.exe` from the [latest release](../../releases/latest) and run it. It needs two things that are almost certainly already on your machine:
+| Your computer | Download |
+| --- | --- |
+| Windows 10 or 11 | [StreamGrabber.exe](https://github.com/Roach9223/StreamGrabber/releases/latest/download/StreamGrabber.exe) |
+| Mac with Apple Silicon (M1 or later) | [StreamGrabber-mac-apple-silicon.dmg](https://github.com/Roach9223/StreamGrabber/releases/latest/download/StreamGrabber-mac-apple-silicon.dmg) |
+| Mac with an Intel chip | [StreamGrabber-mac-intel.dmg](https://github.com/Roach9223/StreamGrabber/releases/latest/download/StreamGrabber-mac-intel.dmg) |
 
-- **mpv.** `winget install mpv` if you don't have it. The app finds it in the usual install spots and on PATH, or you can point it at `mpv.exe` in the footer.
+Each link is the newest version. Older ones are on the [releases page](../../releases).
+
+### Windows
+
+Run the exe. It needs two things that are almost certainly already on your machine:
+
+- **mpv.** `winget install mpv` if you don't have it. The app finds it in the usual install spots and on PATH, or you can point it at `mpv.exe` in Settings.
 - **Microsoft Edge or Google Chrome.** StreamGrabber drives one of them headlessly to read the match page. Edge ships with Windows, so this is normally nothing to do.
 
 Windows SmartScreen will warn on first run because the exe isn't code-signed. Click "More info", then "Run anyway".
+
+### Mac
+
+Open the disk image and drag StreamGrabber onto Applications. It needs:
+
+- **mpv.** `brew install mpv` with [Homebrew](https://brew.sh), or put an `mpv.app` build in Applications. The app looks in both places, and you can set the path in Settings.
+- **Google Chrome, Microsoft Edge or Brave.** StreamGrabber drives one of them to read the match page, and its window is a window of that browser, so it sits under that browser's icon in the Dock. Safari will not do.
+
+The app is not signed with an Apple Developer ID, so macOS stops it the first time:
+
+1. Open StreamGrabber. macOS says it cannot check the app. Click Done.
+2. Go to System Settings, Privacy & Security, scroll to the bottom and click Open Anyway beside StreamGrabber.
+3. Confirm. From then on it opens like any other app.
+
+On macOS 14 and earlier, right-click the app and choose Open instead. From Terminal, `xattr -dr com.apple.quarantine /Applications/StreamGrabber.app` does the same job.
 
 ## Using it
 
@@ -21,13 +46,13 @@ Windows SmartScreen will warn on first run because the exe isn't code-signed. Cl
 2. The stream URL and the referer land in two editable fields with copy buttons. A badge says whether the manifest verified.
 3. Stream. mpv opens. The exact command line that ran is shown under the button and can be copied.
 
-Ctrl+Enter streams from anywhere on the page. Test fetches the manifest with the current referer and tells you what came back, which is the first thing to check when mpv opens and closes again.
+Ctrl+Enter (Cmd+Enter on a Mac) streams from anywhere on the page. Test fetches the manifest with the current referer and tells you what came back, which is the first thing to check when mpv opens and closes again.
 
 Before a game the player site usually has nothing up yet: either its event page is down or the stream slot answers 404. The app says which, and offers **Watch for kickoff**. That retries every minute and starts mpv by itself the moment the stream appears, so you can paste the link early and walk away.
 
-The last stream and the seven before it stay in the Recent list, so a game can be restarted without touching the aggregator page again. That helps when the page is down or the ads are worse than usual. Settings live in `%LOCALAPPDATA%\StreamGrabber\config.json`.
+The last stream and the seven before it stay in the Recent list, so a game can be restarted without touching the aggregator page again. That helps when the page is down or the ads are worse than usual. Settings live in `%LOCALAPPDATA%\StreamGrabber\config.json` on Windows and `~/Library/Application Support/StreamGrabber/config.json` on a Mac.
 
-Closing the window quits the app. There is no console; if something goes wrong at startup, `%LOCALAPPDATA%\StreamGrabber\streamgrabber.log` has the details, and `StreamGrabber.exe --console` keeps a terminal open.
+Closing the window quits the app. There is no console; if something goes wrong at startup, `streamgrabber.log` beside the config file has the details. `StreamGrabber.exe --console` keeps a terminal open on Windows, and on a Mac `/Applications/StreamGrabber.app/Contents/MacOS/StreamGrabber --console` in Terminal does the same.
 
 ## How it works
 
@@ -35,7 +60,10 @@ Those match pages wrap a player from another site in an iframe, and that player 
 
 ```
 & 'C:\Program Files\MPV Player\mpv.exe' --no-ytdl 'http://127.0.0.1:47811/relay/<session>/index.m3u8'
+'/opt/homebrew/bin/mpv' --no-ytdl 'http://127.0.0.1:47811/relay/<session>/index.m3u8'
 ```
+
+The first line is Windows, the second a Mac.
 
 The relay only fetches URLs it has seen in that stream's own playlists, and the app stays running while mpv is pulling from it, even if you close the window.
 
@@ -55,8 +83,8 @@ Ad hosts are blocked, popunders are closed as they open, and images, fonts and m
 - **Not live yet**: the stream slot was found but the host has nothing there. Same answer: Watch for kickoff.
 - **Loaded but never fetched a manifest**: the site changed its player, or the stream is gone. Convert again; if it keeps happening, open an issue with the log.
 - **Manifest did not verify**: the host wants a different referer. Edit the Referer field and press Test until it reports a complete manifest.
-- **mpv not found**: `winget install mpv`, or set the path in the footer.
-- **No Chromium-based browser found**: install Edge or Chrome, or set `STREAMGRABBER_BROWSER` to the path of any Chromium exe.
+- **mpv not found**: `winget install mpv` on Windows or `brew install mpv` on a Mac, or set the path in Settings.
+- **No Chromium-based browser found**: install Edge or Chrome (Brave also works on a Mac), or set `STREAMGRABBER_BROWSER` to the path of any Chromium binary.
 
 ## Running from source
 
@@ -65,15 +93,30 @@ npm install
 npm start
 ```
 
-Node.js 18 or newer. `StreamGrabber.cmd` does the same with a first-run install. From the terminal, `node resolve.js <url>` prints the stream URL and referer as JSON and nothing else.
+Node.js 18 or newer, on Windows or a Mac. `StreamGrabber.cmd` does the same on Windows with a first-run install. From the terminal, `node resolve.js <url>` prints the stream URL and referer as JSON and nothing else.
 
-## Building the exe
+## Building it
 
 ```
-npm run build
+npm run build        # Windows: dist/StreamGrabber.exe
+npm run build:mac    # Mac: dist/mac-<arch>/StreamGrabber.app and a .dmg
+npm run smoke -- dist/StreamGrabber.exe
 ```
 
-That bundles Node, the app and playwright-core into `dist/StreamGrabber.exe` with pkg, then stamps the icon and version info. `npm run icon` re-renders `icon.ico` from the SVG in `tools/make-icon.js`. If the app in `dist` is running and its exe is locked, `node tools/build.js --out build/preview` builds into another folder.
+The Windows build bundles Node, the app and playwright-core into `dist/StreamGrabber.exe` with pkg, then stamps the icon and version info. If the app in `dist` is running and its exe is locked, `node tools/build.js --out build/preview` builds into another folder. The Mac build has to run on a Mac: it wraps the same bundle in an app, signs it ad hoc and writes the disk image. `--arch x64` makes the Intel one. `npm run icon` re-renders `icon.ico` and `icon.icns` from the SVG in `tools/make-icon.js`.
+
+`npm run smoke` starts a built copy, converts a match page served from the test itself, and plays the result through the relay. No outside network.
+
+## Releasing
+
+Set the version in `package.json`, then push a tag with the same number:
+
+```
+git tag v1.6.0
+git push origin v1.6.0
+```
+
+GitHub Actions builds the exe and both disk images, runs the tests and the smoke test on each, and attaches them to a draft release. Publish the draft and the download links at the top of this page point at it.
 
 ## The Betting section
 
@@ -93,10 +136,11 @@ Two optional keys in `config.json` control it:
 
 - `server.js` local HTTP server, config, mpv launch, the app window
 - `resolver.js` the page-to-manifest logic
-- `browsers.js` finds Edge, Chrome or a cached Chromium
+- `browsers.js` finds Edge, Chrome, Brave or a cached Chromium
 - `resolve.js` CLI wrapper
 - `bets.js` passes requests to the optional betting engine on this PC
 - `public/` the UI, one HTML file plus fonts (Space Grotesk and DM Mono, both SIL OFL)
-- `tools/` icon and exe build scripts
+- `tools/` icon and build scripts, the tests and the smoke test
+- `.github/workflows/release.yml` builds and tests a release for Windows and Mac
 
 MIT licensed.

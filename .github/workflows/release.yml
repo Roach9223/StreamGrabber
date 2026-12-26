@@ -1,0 +1,99 @@
+name: Release
+
+# Push a tag like v1.6.0 and this builds the Windows exe and both Mac disk
+# images, tests each one, and puts them on a draft release for that tag.
+# "Run workflow" on a branch does the builds and tests without a release;
+# the files are then on the run's page under Artifacts.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - name: The tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: bun install --frozen-lockfile
+        working-directory: betting
+      - run: npm test
+      - run: node tools/build.js
+      - name: Smoke test the exe
+        run: node tools/smoke.js dist/StreamGrabber.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StreamGrabber-windows
+          path: dist/StreamGrabber.exe
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - run: npm ci
+      - run: bun install --frozen-lockfile
+        working-directory: betting
+      - run: npm test
+      - run: node tools/build-mac.js --arch arm64
+      - run: node tools/build-mac.js --arch x64 --skip-betting
+      - name: Smoke test the Apple Silicon build
+        run: node tools/smoke.js dist/mac-arm64/StreamGrabber.app/Contents/MacOS/StreamGrabber
+      - name: Smoke test the Intel build under Rosetta
+        run: |
+          softwareupdate --install-rosetta --agree-to-license || true
+          node tools/smoke.js dist/mac-x64/StreamGrabber.app/Contents/MacOS/StreamGrabber
+      - name: The disk image opens and the app in it starts the way Finder starts it
+        run: |
+          hdiutil attach dist/StreamGrabber-mac-apple-silicon.dmg -nobrowse -mountpoint /tmp/sg
+          ls -la /tmp/sg
+          codesign --verify --deep --strict /tmp/sg/StreamGrabber.app
+          cp -R /tmp/sg/StreamGrabber.app /tmp/StreamGrabber.app
+          hdiutil detach /tmp/sg
+          open /tmp/StreamGrabber.app --args --no-open --port 47898
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:47898/api/state > /dev/null && break; sleep 0.5; done
+          curl -sf http://127.0.0.1:47898/api/state
+          echo
+          cat "$HOME/Library/Application Support/StreamGrabber/streamgrabber.log"
+          grep -q "browser: " "$HOME/Library/Application Support/StreamGrabber/streamgrabber.log"
+          curl -sf -X POST http://127.0.0.1:47898/api/quit
+      - uses: actions/upload-artifact@v7
+        with:
+          name: StreamGrabber-mac
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - run: ls -R out
+      - name: Draft release with the three downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "StreamGrabber ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            out/StreamGrabber.exe out/StreamGrabber-mac-apple-silicon.dmg out/StreamGrabber-mac-intel.dmg

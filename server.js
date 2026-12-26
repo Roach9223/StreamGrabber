@@ -38,10 +38,13 @@ const NO_OPEN = args.includes('--no-open');
 const PORT = Number(args[args.indexOf('--port') + 1]) || 47811;
 const PUBLIC = path.join(__dirname, 'public');
 const IS_EXE = !!process.pkg;
+const IS_WIN = process.platform === 'win32';
+const IS_MAC = process.platform === 'darwin';
 
 // Packaged exe: the node binary is a console app, so the first process
 // relaunches itself with the console hidden and exits. --console keeps it.
-if (IS_EXE && !args.includes('--console') && !args.includes('--hidden')) {
+// A Mac app bundle has no console to hide, so it runs in place.
+if (IS_EXE && IS_WIN && !args.includes('--console') && !args.includes('--hidden')) {
   // pkg treats a spawn of its own exe as "run a script with embedded Node"
   // unless PKG_EXECPATH is already set, so set it to keep app mode.
   const child = spawn(process.execPath, [...args, '--hidden'], {
@@ -55,13 +58,18 @@ if (IS_EXE && !args.includes('--console') && !args.includes('--hidden')) {
 }
 
 // ---------------------------------------------------------------------------
-// Config: %LOCALAPPDATA%\StreamGrabber\config.json
+// Config: %LOCALAPPDATA%\StreamGrabber\config.json on Windows,
+// ~/Library/Application Support/StreamGrabber/config.json on a Mac.
+// LOCALAPPDATA wins when it is set, so a test copy can keep its own folder.
 
-const CONFIG_DIR = path.join(process.env.LOCALAPPDATA || os.homedir(), 'StreamGrabber');
+const CONFIG_DIR = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'StreamGrabber')
+  : IS_MAC ? path.join(os.homedir(), 'Library', 'Application Support', 'StreamGrabber')
+  : path.join(os.homedir(), 'StreamGrabber');
 const CONFIG_PATH = path.join(CONFIG_DIR, 'config.json');
 
 // Hidden runs have no console, so console output also goes to a log file.
-if (args.includes('--hidden')) {
+// The Mac app is started by Finder and has none either.
+if (args.includes('--hidden') || (IS_EXE && IS_MAC && !args.includes('--console'))) {
   try {
     fs.mkdirSync(CONFIG_DIR, { recursive: true });
     const logStream = fs.createWriteStream(path.join(CONFIG_DIR, 'streamgrabber.log'), { flags: 'a' });
@@ -83,7 +91,14 @@ function saveConfig(cfg) {
 // ---------------------------------------------------------------------------
 // mpv
 
-const MPV_CANDIDATES = [
+// Finder starts the Mac app without the shell's PATH, so Homebrew's folders are listed here.
+const MPV_CANDIDATES = IS_MAC ? [
+  '/opt/homebrew/bin/mpv',
+  '/usr/local/bin/mpv',
+  '/opt/local/bin/mpv',
+  '/Applications/mpv.app/Contents/MacOS/mpv',
+  path.join(os.homedir(), 'Applications', 'mpv.app', 'Contents', 'MacOS', 'mpv'),
+] : [
   'C:\\Program Files\\MPV Player\\mpv.exe',
   'C:\\Program Files\\mpv\\mpv.exe',
   'C:\\Program Files (x86)\\mpv\\mpv.exe',
@@ -96,13 +111,16 @@ function findMpv(cfg) {
   if (cfg.mpvPath && fs.existsSync(cfg.mpvPath)) return { path: cfg.mpvPath, found: true, source: 'config' };
   for (const p of MPV_CANDIDATES) if (p && fs.existsSync(p)) return { path: p, found: true, source: 'auto' };
   try {
-    const out = execFileSync('where.exe', ['mpv.exe'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).find(Boolean);
+    const out = execFileSync(IS_WIN ? 'where.exe' : 'which', [IS_WIN ? 'mpv.exe' : 'mpv'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).find(Boolean);
     if (out && fs.existsSync(out)) return { path: out, found: true, source: 'path' };
   } catch {}
   return { path: cfg.mpvPath || '', found: false, source: 'none' };
 }
 
 function psQuote(s) { return `'${String(s).replace(/'/g, "''")}'`; }
+function shQuote(s) { return `'${String(s).replace(/'/g, "'\\''")}'`; }
+const MPV_NAME = IS_WIN ? 'mpv.exe' : 'mpv';
+const MPV_INSTALL = IS_WIN ? 'winget install mpv' : IS_MAC ? 'brew install mpv' : 'your package manager';
 
 // mpv plays through the local relay (relay.js), which adds the headers the
 // stream host checks and strips the disguise off the segments. Handing mpv
@@ -115,8 +133,10 @@ function psQuote(s) { return `'${String(s).replace(/'/g, "''")}'`; }
 function buildMpvArgs(playUrl) {
   return ['--no-ytdl', '--demuxer-lavf-o=live_start_index=-10', playUrl];
 }
+// The line shown under the button: PowerShell on Windows, a shell line everywhere else.
 function buildCommandLine(mpvPath, playUrl) {
-  return ['&', psQuote(mpvPath), ...buildMpvArgs(playUrl).map((x) => (x.startsWith('--') && !x.includes(' ') ? x : psQuote(x)))].join(' ');
+  const q = IS_WIN ? psQuote : shQuote;
+  return [...(IS_WIN ? ['&'] : []), q(mpvPath), ...buildMpvArgs(playUrl).map((x) => (x.startsWith('--') && !x.includes(' ') ? x : q(x)))].join(' ');
 }
 // A stream converted from a match page can get a fresh manifest link from that
 // page. The relay asks for one when a signed link nears its expiry.
@@ -140,7 +160,7 @@ let lanServer = null;
 function lanRelayUrl(id, tvHost) {
   const common = (a, b) => { const x = a.split('.'), y = String(b).split('.'); let n = 0; while (n < 4 && x[n] === y[n]) n++; return n; };
   const ip = airplay.lanAddresses().sort((a, b) => common(b, tvHost) - common(a, tvHost))[0];
-  if (!ip) return Promise.reject(new Error('This PC has no LAN address the TV could reach.'));
+  if (!ip) return Promise.reject(new Error('This computer has no LAN address the TV could reach.'));
   return new Promise((ok, fail) => {
     const done = () => ok(`http://${ip}:${lanServer.address().port}${relay.pathFor(id)}`);
     if (lanServer && lanServer.listening) return done();
@@ -333,7 +353,7 @@ async function handle(req, res) {
     if (!m3u8 || !/^https?:\/\//i.test(m3u8)) return json(res, 400, { error: 'Paste or convert a stream URL first.' });
     const cfg = loadConfig();
     const mpv = findMpv(cfg);
-    if (!mpv.found) return json(res, 400, { error: 'mpv was not found. Install it (winget install mpv) or set the path to mpv.exe below.', code: 'NO_MPV' });
+    if (!mpv.found) return json(res, 400, { error: `mpv was not found. Install it (${MPV_INSTALL}) or set the path to ${MPV_NAME} below.`, code: 'NO_MPV' });
     const playUrl = relayUrl(relay.create(m3u8, referer || '', renewFrom(m3u8)));
     const mpvArgs = buildMpvArgs(playUrl);
     const command = buildCommandLine(mpv.path, playUrl);
@@ -360,7 +380,7 @@ async function handle(req, res) {
 
   if (req.method === 'POST' && p === '/api/command') {
     const mpv = findMpv(loadConfig());
-    return json(res, 200, { command: buildCommandLine(mpv.path || 'mpv.exe', relayUrl('<session>')) });
+    return json(res, 200, { command: buildCommandLine(mpv.path || MPV_NAME, relayUrl('<session>')) });
   }
 
   // ---- sport boards (nflbite, nbabite, nhlbite, mlbbite) and ESPN scores
@@ -459,7 +479,7 @@ async function handle(req, res) {
     const cfg = loadConfig();
     const clean = String(mpvPath || '').trim().replace(/^"|"$/g, '');
     if (!clean) { delete cfg.mpvPath; saveConfig(cfg); return json(res, 200, { mpv: findMpv(cfg) }); }
-    if (!fs.existsSync(clean)) return json(res, 400, { error: `Nothing at ${clean}. Point it at mpv.exe.` });
+    if (!fs.existsSync(clean)) return json(res, 400, { error: `Nothing at ${clean}. Point it at ${MPV_NAME}.` });
     cfg.mpvPath = clean; saveConfig(cfg);
     return json(res, 200, { mpv: findMpv(cfg) });
   }
@@ -518,12 +538,19 @@ server.headersTimeout = 70000;
 
 let uiProc = null;
 
+function openDefault(urlStr) {
+  const [cmd, cmdArgs] = IS_WIN ? ['cmd', ['/c', 'start', '', urlStr]] : [IS_MAC ? 'open' : 'xdg-open', [urlStr]];
+  spawn(cmd, cmdArgs, { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+}
+
 function openUi(urlStr) {
   const found = findBrowser();
   if (found) {
     const profile = path.join(CONFIG_DIR, 'ui-profile');
     uiProc = spawn(found.exe, [
       `--app=${urlStr}`, `--user-data-dir=${profile}`, '--window-size=1180,820', '--no-first-run', '--no-default-browser-check', '--disable-features=Translate,MediaRouter', '--disable-extensions',
+      // Without this a Mac can ask for the login keychain the first time the window's own profile opens.
+      ...(IS_MAC ? ['--use-mock-keychain'] : []),
     ], { stdio: 'ignore', detached: false });
     const started = Date.now();
     uiProc.on('exit', () => {
@@ -532,10 +559,10 @@ function openUi(urlStr) {
       // an existing profile instance; keep the server up in that case.
       if (Date.now() - started > 2500) shutdown();
     });
-    uiProc.on('error', () => { uiProc = null; spawn('cmd', ['/c', 'start', '', urlStr], { stdio: 'ignore', detached: true }).unref(); });
+    uiProc.on('error', () => { uiProc = null; openDefault(urlStr); });
     return;
   }
-  spawn('cmd', ['/c', 'start', '', urlStr], { stdio: 'ignore', detached: true }).unref();
+  openDefault(urlStr);
 }
 
 let shuttingDown = false;

@@ -58,7 +58,10 @@ let child = null;
 async function start(cfg) {
   const cmd = cfg && cfg.bets && cfg.bets.start;
   if (!cmd || child || (await health(cfg)).up) return;
-  child = spawn('cmd.exe', ['/d', '/s', '/c', `"${cmd}"`], { stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
+  // Off Windows the command gets a process group of its own, so stop() can take the whole tree.
+  child = process.platform === 'win32'
+    ? spawn('cmd.exe', ['/d', '/s', '/c', `"${cmd}"`], { stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true })
+    : spawn('/bin/sh', ['-c', cmd], { stdio: 'ignore', detached: true });
   child.on('error', (e) => { console.error('[bets] could not start the engine:', e.message); child = null; });
   child.on('exit', () => { child = null; });
   console.log('[bets] started the engine');
@@ -68,7 +71,10 @@ function stop() {
   // The command is a script that starts other processes; take the whole tree.
   // Waits for taskkill: the app exits right after this, and a kill still in
   // flight then leaves the engine running.
-  try { execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 5000 }); } catch {}
+  try {
+    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore', timeout: 5000 });
+    else process.kill(-child.pid, 'SIGTERM');
+  } catch {}
   child = null;
 }
 

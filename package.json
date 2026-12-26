@@ -1,7 +1,7 @@
 {
   "name": "streamgrabber",
-  "version": "1.5.2",
-  "description": "Paste a live-sport aggregator match URL, get the raw HLS stream in mpv with no ads.",
+  "version": "1.6.0",
+  "description": "Paste a live-sport aggregator match URL, get the raw HLS stream in mpv with no ads. Windows and Mac.",
   "private": true,
   "main": "server.js",
   "bin": "server.js",
@@ -10,7 +10,9 @@
     "resolve": "node resolve.js",
     "test": "node tools/test-relay.js && node tools/test-airplay.js && node tools/test-nflbite.js && node tools/test-sports.js && node tools/test-bets.js && cd betting && bun run test",
     "icon": "node tools/make-icon.js",
-    "build": "node tools/build.js"
+    "build": "node tools/build.js",
+    "build:mac": "node tools/build-mac.js",
+    "smoke": "node tools/smoke.js"
   },
   "dependencies": {
     "playwright-core": "^1.63.0"
