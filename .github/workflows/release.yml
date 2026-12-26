@@ -40,7 +40,8 @@ jobs:
           if-no-files-found: error
 
   mac:
-    runs-on: macos-latest
+    # macOS 15 on Apple Silicon. The newest image (macos-latest) had no free machines when this was written.
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
